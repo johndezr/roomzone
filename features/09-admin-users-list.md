@@ -25,6 +25,13 @@ Frontend:
 - Botón "Admin" visible en el header de la app **solo si** el usuario actual tiene rol `ADMIN`. Enlaza a `/admin`.
 - Middleware Nuxt o lógica en `useAuth` que, en cualquier ruta `/admin/*`, redirige a `/` si el usuario no es admin.
 
+## Workflow
+
+- **TDD**: no — endpoint CRUD básico (GET con filtro `includeInactive`) + UI tabla/cards. Sin lógica de negocio nueva.
+- **Implementación directa**: decorador y guard `@Roles('ADMIN')` aplicado sobre el guard JWT global de feature 02, `GET /admin/users`, redirect en `useAuth` para usuarios no-admin que entren a `/admin/*`, página Vue `/admin/usuarios` (card-rows mobile, tabla desktop), Switch de filtro, botón "Admin" condicional en header.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: la fase 2 explora el JWT guard global de feature 02 para extenderlo con role-based access. También revisa los componentes shadcn-vue ya instalados (`Badge`, `Switch`, `Table`, `DropdownMenu`).
+
 ## Acceptance criteria
 
 - [ ] Usuario con rol `USER` que intenta acceder a `/admin/*` es redirigido a `/` (o ve un mensaje claro).

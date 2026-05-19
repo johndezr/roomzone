@@ -29,6 +29,17 @@ Frontend:
 - En `/login`: si el backend devuelve `code: 'ACCOUNT_DEACTIVATED'`, mostrar mensaje específico en lugar del genérico "credenciales inválidas".
 - En `/admin/usuarios`: usuarios desactivados ya se filtran por defecto (toggle de feature 09); badge `DESACTIVADO` ya visible cuando toggle ON.
 
+## Workflow
+
+- **TDD**: parcial, en:
+  - **Back puro (TDD)**: si extraes un helper tipo `findFutureBookingsForUser(userId, allBookings, ahora)`, eso va con TDD (función pura).
+  - **Back integración**: la cascada en sí (transacción UPDATE+DELETE) se valida con test de integración contra BD real.
+- **Implementación directa**: `POST /admin/users/:id/deactivate` (transacción), `POST /admin/users/:id/activate`, check `active === false` en login con código específico `ACCOUNT_DEACTIVATED`, bloqueo de auto-desactivación, Dialog destructive con N reservas a cancelar, Alert en login para cuenta desactivada.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: la fase 2 explora el endpoint de login de feature 02 (para insertar el check de `active` sin romper su comportamiento previo) y el modelo Booking de feature 05 (para la cascada).
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] Admin desactiva usuario con N reservas futuras → en BD el usuario queda `active=false` y sus reservas futuras son eliminadas.

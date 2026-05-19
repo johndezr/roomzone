@@ -27,6 +27,13 @@ Frontend:
 - Tras éxito: toast "Nueva contraseña enviada a [email]." + recarga la página (refresca el último timestamp de cambio si se muestra).
 - Cambio de email valida unicidad con error inline si falla.
 
+## Workflow
+
+- **TDD**: no — endpoints CRUD + reuso del flujo de feature 10 (`passwordGenerator` y `EmailService` ya testeados). No hay lógica de negocio nueva.
+- **Implementación directa**: `GET/PATCH /admin/users/:id`, `POST /admin/users/:id/reset-password` (regenera + reenvía email + pone `passwordChangedAt=null`), página Vue de detalle con header de usuario + Card datos + Card acciones, Dialog de confirmación de reset.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: la fase 2 explora cómo quedó el endpoint `POST /admin/users` de feature 10 para reusar exactamente el mismo flujo de generación de contraseña + envío de email.
+
 ## Acceptance criteria
 
 - [ ] Admin ve la página de detalle de cualquier usuario con sus datos completos.

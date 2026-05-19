@@ -18,6 +18,16 @@ Frontend:
 - Componente `<TimeSlot>` extendido para soportar el estado `cooldown` siguiendo DESIGN sección 4: background `bg-warning/10`, borde `border-warning/40`, texto secundario "Bloqueado: cooldown 2h", icono `clock` a la derecha con tooltip "Has tenido una reserva cercana. Espera 2 horas tras el fin de tu reserva."
 - Manejo del error `COOLDOWN_ACTIVE` al intentar reservar: el Sheet/Dialog se cierra y aparece toast warning con el mensaje del backend.
 
+## Workflow
+
+- **TDD**: sí, EXHAUSTIVO, en:
+  - **Back**: módulo puro `violatesCooldown(propuesta, propiasReservas)` — devuelve `true` si la propuesta viola la regla de 2h-desde-el-fin contra cualquier reserva del usuario. Validación bidireccional (hacia adelante y hacia atrás), boundary exacto a 2h, encadenamientos múltiples, no afecta a reservas de otros usuarios. Función pura — ideal para TDD.
+- **Implementación directa**: integración del módulo en `validateBooking` (feature 05) para rechazar `POST /bookings` con error `CooldownActivo`, integración en `generateSlots` (feature 05) para marcar slots con estado `cooldown` en el `GET /bookings/day`, extensión del componente Vue `TimeSlot` para soportar el estado `cooldown`.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: si hay algo en este proyecto que GRITA TDD, es esto — las reglas de cooldown tienen boundaries precisos donde un off-by-one rompe el comportamiento entero. La fase 2 explora cómo quedaron los módulos puros de feature 05 (`validateBooking`, `generateSlots`) para extenderlos limpiamente sin romper sus tests previos.
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] Reservar 10:00–11:00 y luego intentar reservar 11:00–11:30 → falla con mensaje claro de cooldown.

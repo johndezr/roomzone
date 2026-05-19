@@ -20,6 +20,13 @@ Frontend:
 - Avatar circular con iniciales en el header de la app, enlazado a `/perfil`.
 - Botón "Cerrar sesión" al final de la página (variant ghost con texto destructive). Mueve aquí el botón provisional de feature 02.
 
+## Workflow
+
+- **TDD**: no — son forms CRUD sin lógica de negocio nueva. La política de contraseña ya está cubierta por TDD en feature 03 y se reutiliza tal cual.
+- **Implementación directa**: endpoints `PATCH /me` y `POST /me/password` (con verificación de `currentPassword`), página Vue `/perfil` con dos cards (datos + seguridad), Avatar con iniciales en header, botón "Cerrar sesión" definitivo.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: la fase 2 explora qué patrones quedaron implementados en features 02-03 para reusar (forms con VeeValidate+Zod, manejo de toasts, estructura de Card del `/login`, password policy ya testada).
+
 ## Acceptance criteria
 
 - [ ] Usuario logueado ve sus datos actuales en `/perfil`.

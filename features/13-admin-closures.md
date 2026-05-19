@@ -37,6 +37,17 @@ Frontend:
 - Tras acción, recarga el mes actual y muestra toast.
 - Manejo de error "día con reservas": el toast muestra el mensaje del backend con el número.
 
+## Workflow
+
+- **TDD**: sí, en:
+  - **Back**: módulo puro `resolveClosedDays(rangoFechas, festivos, customClosures)` — fusiona las tres fuentes de "cerrado" (fin de semana, festivo, custom). Idealmente extiende o sustituye limpiamente al resolver implícito de feature 05 (que solo conocía festivos).
+  - **Back**: función pura `canCreateClosure(fecha, existingBookings)` — verifica que no haya reservas en esa fecha, que no sea festivo oficial, que no sea fin de semana, que no exista ya como custom.
+- **Implementación directa**: modelo Prisma `CustomClosure`, `GET /admin/closures?month=`, `POST /admin/closures`, `DELETE /admin/closures/:date`, integración del nuevo resolver en `generateSlots` de feature 05, página Vue del calendario con shadcn-vue `Calendar`, componente `CalendarCell` con sus 5 estados.
+- **feature-dev**: phases 2, 5, 6, 7.
+- **Notas**: la fase 2 es especialmente importante aquí — el resolver de feature 05 se modifica, así que hay que entender exactamente sus tests existentes para no romperlos al integrar los CustomClosure.
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] Admin navega a `/admin/calendario-cierres` y ve el mes actual con festivos oficiales marcados.

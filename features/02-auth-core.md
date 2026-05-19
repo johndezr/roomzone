@@ -23,6 +23,16 @@ Frontend:
 - Middleware global de Nuxt: lee la cookie en SSR, llama a `/auth/me`. Si falta o falla, redirige a `/login`. Si está autenticado y visita `/login`, redirige a `/` (placeholder con texto "Bienvenido [nombre]" — la vista día se construye en feature 05).
 - Botón "Cerrar sesión" provisional en algún lugar accesible (se moverá a `/perfil` en feature 04).
 
+## Workflow
+
+- **TDD**: sí, aplicar red-green-refactor en:
+  - **Front**: componente Vue del login (form, validaciones, manejo de error 401).
+  - **Back**: `passwordHasher` (hash + verify) y `passwordGenerator` (utilidad reutilizable en feature 10).
+- **Implementación directa (sin TDD)**: controller `/auth/login`, JWT module config, guard global, seed admin, middleware Nuxt SSR, composable `useAuth`, composable `useApi`.
+- **feature-dev**: phases 5-6-7.
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] `npm run seed` crea el admin la primera vez y no falla si ya existe.

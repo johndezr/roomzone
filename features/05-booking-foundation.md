@@ -31,6 +31,17 @@ Frontend:
 - Toast de éxito tras crear ("Reserva confirmada para el [fecha] a las [hora].").
 - Toda hora se formatea con `date-fns-tz` y zona fija `Atlantic/Canary`, ignorando la zona del navegador.
 
+## Workflow
+
+- **TDD**: sí, EXHAUSTIVO, en:
+  - **Back**: módulo puro `generateSlots(fecha, reservasGlobales, reservasUsuario, festivos, ahora)` — corazón del producto. Decenas de casos boundary (día normal, festivo, fin de semana, día pasado, slot ocupado por otro, slot ocupado propio, slot de 60 min que cabe / no cabe, primer slot del día, último slot del día).
+  - **Back**: módulo puro `validateBooking(propuesta, contexto)` — un test por cada error tipado (`SlotEnPasado`, `FueraDeHorario`, `DiaCerrado`, `SlotOcupado`, `MasDe30DiasEnFuturo`) y el caso `Ok`.
+- **Implementación directa (sin TDD)**: `POST /bookings`, `GET /bookings/day`, integración `date-holidays` (cache anual), componente Vue `TimeSlot.vue`, vista día completa, Sheet de reservar con toggle de duración, optimistic update.
+- **feature-dev**: phases 2, 4, 5, 6, 7.
+- **Notas**: TDD es CRÍTICO aquí — toda la lógica de negocio del MVP vive en estos dos módulos puros, cada bug impacta directamente la experiencia de reserva. Incluyo fase 4 (architecture design) porque hay decisión real sobre cómo separar módulos puros (sin dependencia de Prisma) de los servicios que los usan. La fase 2 explora la estructura del backend NestJS ya implementada en features 02-04.
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] `/reservar` muestra slots de 30 min entre 8:00 y 19:00 de L-V.

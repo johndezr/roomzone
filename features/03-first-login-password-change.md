@@ -18,6 +18,15 @@ Frontend:
 - `useAuth` se actualiza para detectar el código de "first login required" y redirigir automáticamente, incluso desde rutas que ya estaban abiertas.
 - Tras éxito: redirige a `/` (vista día placeholder hasta feature 05).
 
+## Workflow
+
+- **TDD**: sí, aplicar red-green-refactor en:
+  - **Back**: módulo puro `passwordPolicy.validate(pwd)` que verifica longitud mínima 8 + al menos una letra + al menos un número. Función pura, ideal para TDD (un test por cada caso de error y el caso `Ok`).
+- **Implementación directa (sin TDD)**: endpoint `POST /me/password/initial`, FirstLoginGuard (o interceptor equivalente), página Vue `/cambiar-password-inicial`, lógica de redirect en `useAuth` tras detectar `passwordChangedAt === null`.
+- **feature-dev**: phases 5-6-7.
+
+> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+
 ## Acceptance criteria
 
 - [ ] Admin recién seedeado, tras login, es redirigido a `/cambiar-password-inicial`.
