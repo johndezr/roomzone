@@ -29,7 +29,7 @@ Frontend:
   - **Front**: componente Vue del login (form, validaciones, manejo de error 401).
   - **Back**: `passwordHasher` (hash + verify) y `passwordGenerator` (utilidad reutilizable en feature 10).
 - **Implementación directa (sin TDD)**: controller `/auth/login`, JWT module config, guard global, seed admin, middleware Nuxt SSR, composable `useAuth`, composable `useApi`.
-- **feature-dev**: phases 5-6-7.
+- **feature-dev**: phases 5-6-7. Recuerda: este skill no tiene contexto de lo hablado al momento de ejecutar esta feature, si hay contexto importante, resumelo y pasaselo.
 
 > Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
 

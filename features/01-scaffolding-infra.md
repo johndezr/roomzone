@@ -20,6 +20,7 @@ Backend y frontend se ejecutan en el host, no dockerizados. Solo Postgres vive e
   - **TDD**: no                                                             
   - **feature-dev**: phases 5-6-7
 
+
 ## Acceptance criteria
 
 - [ ] `docker compose up -d` levanta Postgres y queda accesible en `localhost:5432`.

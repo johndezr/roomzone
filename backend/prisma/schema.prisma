@@ -1,0 +1,11 @@
+// Roomzone — Prisma schema.
+// Modelos de dominio (User, Booking, CustomClosure) se añaden en las features 02, 05 y 13.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

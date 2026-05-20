@@ -47,6 +47,13 @@ test-results/
 # Skills CLI install dir (mattpocock skills installed via npx skills)
 .agents/
 
+# External skills installed via npx skills (symlinks). Repopulate from skills-lock.json with `npx skills add mattpocock/skills -y`
+# Keep only project-custom skills tracked.
+.claude/skills/*
+!.claude/skills/to-prd-local/
+!.claude/skills/to-features/
+!.claude/skills/design-to-code/
+
 # Project-specific: design system artifacts and internal docs (referencia interna, no se versiona)
 designs/
 docs/
