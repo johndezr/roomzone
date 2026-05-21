@@ -10,7 +10,9 @@ export default defineNuxtConfig({
   // shadcn-vue exporta cada componente desde index.ts (con re-exports) y desde el .vue.
   // Excluimos ui/** del auto-import; siempre se importan explícitamente desde `~/components/ui/<name>`.
   components: {
-    dirs: [{ path: '~/components', ignore: ['**/ui/**'] }],
+    // Auto-import desactivado para ui/** (shadcn-vue, importado explícitamente desde ~/components/ui/<name>)
+    // y forms/** (importados explícitamente para evitar conflictos con la SFC importada nominalmente).
+    dirs: [{ path: '~/components', ignore: ['**/ui/**', '**/forms/**'] }],
   },
 
   app: {

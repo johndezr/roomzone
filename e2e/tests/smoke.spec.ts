@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Smoke — scaffolding feature 01', () => {
+// SKIP: la home `/` ya no muestra el healthcheck — desde feature 02 está protegida
+// por auth y redirige a /login. Healthcheck verificable directo con
+// `curl http://localhost:3001/api/v1/health`.
+test.describe.skip('Smoke — scaffolding feature 01', () => {
   test('home muestra título y healthcheck del backend', async ({ page }) => {
     await page.goto('/');
 

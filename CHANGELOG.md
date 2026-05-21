@@ -25,6 +25,154 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.4.0] — 2026-05-21 — Feature 04: Vista de perfil (editar datos + cambiar contraseña)
+
+### Added
+
+- **Endpoint `PATCH /api/v1/me`** — actualiza `firstName`, `lastName`, `phone`. NO permite cambiar `email`, `role` ni `active` (Prisma update con campos explícitos, no spread).
+- **Endpoint `POST /api/v1/me/password`** — cambio de contraseña habitual. Requiere `currentPassword` (verificado con bcrypt), `newPassword` (valida policy), `confirmPassword` (match). Rota el JWT cookie.
+- **`MeService`** — encapsula la lógica de negocio del módulo Me (`updateProfile`, `changeInitialPassword`, `changePassword`, `applyPasswordChange` helper privado). Pattern consistente con `AuthService`. Controller queda thin.
+- **`MeModule`** — extraído del `AuthModule` (anticipado en CHANGELOG de 0.3.0). Importa `AuthModule` para reutilizar `JwtService` (re-exportado allí).
+- **`UpdateMeDto`** y **`PasswordChangeDto`** — DTOs minimales con sanitación (IsString + MaxLength + Matches/\S/). Reglas de negocio reales en service.
+- **Frontend `app/layouts/default.vue`** — layout único con header sticky (avatar iniciales link a /perfil, link "Admin" condicional). Las dos rutas auth (`/login`, `/cambiar-password-inicial`) opt-out con `definePageMeta({ layout: false })`.
+- **Página `/perfil`** con dos cards (`Datos personales`, `Seguridad`) + botón "Cerrar sesión" definitivo (movido desde `/`).
+- **`ProfileDataForm.vue`** — email disabled, firstName/lastName/phone editables, validación zod con trim, init desde props sin watch (evita stomp en ediciones in-flight).
+- **`ChangePasswordForm.vue`** — 3 inputs, validación zod compuesta con match, `defineExpose({ reset })` para que el padre limpie tras éxito.
+- **`useAuth.setUser(user)`** — refresca estado local tras PATCH /me sin re-fetch.
+- **Sonner toasts** vía `vue-sonner` (instalado vía `shadcn-vue add sonner`). `<Toaster>` montado en el layout, posición `bottom-center`.
+- **Helpers de frontend extraídos**:
+  - `app/utils/api-error.ts` — `ApiError` interface + `extractMessage(err, fallback)` (eliminada duplicación en 3 pages).
+  - `app/utils/password-schema.ts` — `newPasswordSchema` zod (eliminada duplicación entre ChangePasswordInitialForm y ChangePasswordForm).
+- **`isProduction(config)`** helper en `session-config.ts` — extraído del método privado duplicado en auth.controller y me.controller.
+
+### Changed
+
+- **`AuthModule`** ahora exporta `JwtModule` (para que `MeModule` use `JwtService`).
+- **`auth.controller.ts`** usa el `isProduction()` y `sessionCookieOptions()` compartidos del session-config.
+- **`pages/index.vue`** simplificada — sin header inline, sin botón logout (el layout y `/perfil` los proveen).
+- **`UpdateMeDto`** usa `@Matches(/\S/)` en vez de `@IsNotEmpty()` para rechazar correctamente strings whitespace-only (class-validator `IsNotEmpty` no trimea).
+- **`ChangePasswordForm`** sin emit `success` (era dead API; el padre usa el `reset` expuesto vía template ref).
+
+### Security / Correctness
+
+- **PATCH /me no escala privilegios**: Prisma update lista campos explícitos (firstName, lastName, phone) — no spread del DTO, role/email/active inalcanzables.
+- **POST /me/password no tiene `@AllowFirstLogin()`**: usuarios en first-login son obligados al endpoint `/initial` (que sí lo tiene). Verificado.
+- **bcrypt corre siempre** en password change (cost constante independiente de password correctness).
+- **Cookie rotation idéntica** entre `/initial` y `/me/password` (mismo `sessionCookieOptions` + `SESSION_DURATION_MS`).
+
+### Refactor (todo deferido del review previo cumplido)
+
+- `MeController` extraído del `AuthModule` → `MeModule` propio (era TODO desde 0.3.0).
+
+### Known issues / deferred
+
+- **E2E sin tests** — la hydration mismatch (documentada en 0.2.0) sigue activa. Re-habilitar cuando se resuelva.
+- **Race en submit concurrente del profile form**: si el user edita rápido y dispara 2 saves antes de que el primero responda, podría haber stomp del estado en el `setUser`. Aceptable para MVP (poco probable en UI real).
+- **Toast en page directamente** (vía `import { toast } from 'vue-sonner'`) en vez de wrapper `useToast()`. Aceptable a esta escala; revisable si crece.
+
+### Próximo paso
+
+Feature 05 — Booking foundation (vista día + reservar + festivos). **TDD EXHAUSTIVO** en `generateSlots` y `validateBooking` (corazón del producto). feature-dev phases 2-4-5-6-7 (incluye Phase 4 architecture).
+
+---
+
+## [0.3.0] — 2026-05-20 — Feature 03: Cambio forzado de contraseña en primer login
+
+### Added
+
+- **Endpoint `POST /api/v1/me/password/initial`** — cambio inicial sin contraseña actual. Solo válido cuando `user.passwordChangedAt === null`. Valida policy, confirma match, hashea con bcrypt, actualiza user, **rota el JWT cookie**.
+- **`MeController`** dentro de `AuthModule` (provisional — extraer a `MeModule` propio cuando feature 04 añada más endpoints `/me`).
+- **`FirstLoginGuard`** registrado como `APP_GUARD` después de `JwtAuthGuard`. Bloquea cualquier endpoint que no sea `@Public()` o `@AllowFirstLogin()` cuando el usuario tiene `passwordChangedAt === null`. Devuelve `403` con `code: 'FIRST_LOGIN_REQUIRED'`.
+- **`@AllowFirstLogin()` decorator** — aplicado a `GET /auth/me`, `POST /auth/logout`, `POST /me/password/initial` (los únicos endpoints que un user en first-login debe poder llamar).
+- **`passwordPolicy.validate(pwd)`** (TDD, 6 tests): función pura que devuelve `{ ok: true } | { ok: false, errors: string[] }`. Reglas: 8+ chars, letra, número. Reusable en features 04, 10, 11.
+- **`sessionCookieOptions(isProduction)`** en `session-config.ts` — single source de truth para los flags de la session cookie (extraído del duplicado entre auth.controller y me.controller).
+- **Frontend `/cambiar-password-inicial`** — página con `ChangePasswordInitialForm.vue` (TDD, 6 tests). Pattern idéntico a `LoginForm` (ref + zod.safeParse).
+- **Middleware extendido** con lógica de first-login: redirige a `/cambiar-password-inicial` cuando hay sesión activa + `passwordChangedAt === null`. Bloquea acceso a `/login` y `/cambiar-password-inicial` cuando el cambio ya está hecho.
+- **SSR cookie forwarding** en `useApi`: extrae `roomzone_session` del `cookie` header del request entrante y la reenvía al backend (solo en SSR; en cliente la cookie viaja automática con `credentials: 'include'`). **Filtrado por nombre** — no leakeamos otras cookies del browser al backend.
+
+### Changed
+
+- **`auth.controller.ts`**: `cookieOptions()` privado eliminado en favor de `sessionCookieOptions()` compartido. `@AllowFirstLogin()` aplicado a `/auth/me` y `/auth/logout`.
+- **`app.module.ts`**: añadido `FirstLoginGuard` como segundo `APP_GUARD` (orden importante — corre después de `JwtAuthGuard` que pobla `req.user`).
+- **`InitialPasswordChangeDto`** simplificado: solo `@IsString()` + `@MaxLength(200)`. La policy real la valida `validatePasswordPolicy` en el controller (single source de truth). Field names en **inglés** (`newPassword`/`confirmPassword`) para consistencia con el resto del codebase.
+
+### Security / Correctness
+
+- **Validación en BD, no en JWT**: `FirstLoginGuard` lee `passwordChangedAt` desde `req.user`, que `JwtStrategy.validate` puebla desde Postgres en cada request. No puede bypasearse manipulando el token.
+- **Rotación de JWT** tras cambio inicial — el viejo seguiría válido (no tenemos blacklist) pero refrescar la cookie es buena práctica.
+- **Cookie filtering en SSR forwarding**: solo `roomzone_session` se reenvía, no el header `cookie` completo (evita leak de analytics/3rd-party cookies del browser al backend).
+
+### Known issues / deferred
+
+- **MeController vive en `AuthModule`** — provisional. Feature 04 añadirá más endpoints `/me` (PATCH, POST /me/password regular). Extraer a `MeModule` propio al arrancar feature 04.
+- **E2E tests no se añaden** — la hydration mismatch de Vue 4 + shadcn-vue documentada en 0.2.0 sigue activa. Re-habilitar cuando se resuelva el root cause.
+- **Spec `.md` dice "VeeValidate"** pero implementamos `ref + zod.safeParse`. Editar el spec del feature 03 cuando lo abras de nuevo.
+
+### Próximo paso
+
+Feature 04 — Perfil (editar datos + cambiar contraseña). Workflow: NO TDD (CRUD), feature-dev phases 2-5-6-7. **Antes**: extraer `MeModule` del `AuthModule` (refactor preparatorio).
+
+---
+
+## [0.2.0] — 2026-05-20 — Feature 02: Autenticación core (login, JWT, seed admin)
+
+### Added
+
+- **Modelo `User`** en Prisma (UUID v7, enum `Role` ADMIN/USER, `active`, `passwordChangedAt`, TIMESTAMPTZ).
+- **Migración inicial** que crea la tabla `User` con unique sobre `email`.
+- **Seed admin** (`npm run seed`): crea el super admin desde `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. Idempotente.
+- **Auth backend** (`/api/v1/auth`):
+  - `POST /login` — valida con bcrypt, firma JWT, setea cookie httpOnly Secure SameSite=Lax (24h).
+  - `POST /logout` — limpia cookie con flags coincidentes.
+  - `GET /me` — devuelve usuario autenticado.
+  - **Protección anti timing attack**: bcrypt se ejecuta siempre (con dummy hash si user no existe) para evitar enumeración de emails por latencia.
+  - **Guard JWT global** vía `APP_GUARD` con decorador `@Public()` para bypass.
+  - **JwtStrategy** extrae token de cookie y re-valida usuario en BD (rechaza si `active === false`).
+  - **`@CurrentUser()` decorator** tipado (`AuthenticatedUser`) — evita `req.user as any` en controllers.
+  - **`SESSION_DURATION_*` constants** — single source de truth para `expiresIn` del JWT y `maxAge` de la cookie.
+- **PrismaModule + PrismaService** (`@Global()`) — singleton con `OnModuleInit`/`OnModuleDestroy`.
+- **`passwordHasher`** (TDD, 6 tests): `hashPassword` + `verifyPassword` con bcrypt cost 10.
+- **`passwordGenerator`** (TDD, 7 tests): 12 chars con mix de tipos, sin caracteres ambiguos (0/O/1/l/I), usando `node:crypto`.
+- **Frontend `useAuth`**: estado del user (vía `useState`), `login`, `logout`, `fetchMe`, `clear`, computed `isAuthenticated` + `isAdmin`. Usa `useApi` internamente.
+- **Frontend `useApi`**: wrapper de `$fetch` con `credentials: 'include'` y manejo automático de 401 (clear sesión).
+- **Middleware global `auth.global.ts`**: redirige unauth → `/login`, auth en `/login` → `/`.
+- **Página `/login`** con `LoginForm.vue` (TDD, 6 tests): email/password validados con zod, error inline, estado de carga.
+- **Página `/`** con welcome view + botón "Cerrar sesión" provisional.
+- **shadcn-vue components añadidos**: `input`, `label`, `alert`, `form` (este último no usado todavía).
+
+### Changed
+
+- **`shadcn-vue Input.vue`** reescrito para usar pattern controlado simple + `v-bind="$attrs"` + `inheritAttrs: false`. El `useVModel(passive: true)` original rompía el chain de v-model con VeeValidate.
+- **`shadcn-vue Button.vue`** reescrito: props declarados explícitamente (sin extends `PrimitiveProps`), eliminado el `@vue-ignore` que causaba que el botón renderizara como `<div>` en vez de `<button>`.
+- **`HealthController`** marcado `@Public()` para no necesitar auth.
+- **Página `/`** ya no muestra el healthcheck — ahora requiere auth y muestra "Bienvenido [nombre]".
+- **`nuxt.config.ts`**: añadido `forms/**` al ignore de auto-import de componentes (los importamos explícitamente para evitar conflictos).
+- **`schema.prisma`**: eliminado `@@index([email])` redundante (`@unique` ya crea el índice).
+
+### Security
+
+- **Timing attack mitigation** en `auth.service.login` (dummy hash precomputado).
+- **Cookie flags compartidos** en login + logout (evita footgun en producción).
+- **JWT secret** vía `config.getOrThrow('JWT_SECRET')` (falla en boot si falta).
+- **Validación estricta de input**: `class-validator` + ValidationPipe global con `whitelist + forbidNonWhitelisted`.
+
+### Stack pivots
+
+- **VeeValidate descartado en LoginForm**: la combinación VeeValidate + happy-dom + shadcn-vue Input causaba problemas para los tests unit. Sustituido por `ref + zod.safeParse` directo. VeeValidate sigue instalado para forms más complejos en features futuras.
+
+### Known issues / deferred
+
+- **E2E auth tests skipped** (`e2e/tests/auth.spec.ts` + `smoke.spec.ts` con `describe.skip`): Vue 4 + shadcn-vue + reka-ui causa hydration mismatches que impiden que los listeners se bindeen tras la hidratación. La página renderiza pero los `@submit`/`@click` no se ejecutan. Backend verificado vía curl, frontend vía unit tests y manualmente en browser. Re-habilitar cuando se resuelva el mismatch (probablemente al iterar en features 03-05 con más componentes).
+- **`useAuth.fetchMe` no distingue 401 de errores de red**: cualquier fallo trata al user como no autenticado. Aceptable para MVP, problemático si hay backend transitorio. Mejora pendiente.
+- **`prisma seed` script** sin `--transpile-only` — funciona ahora, frágil si cambia `tsconfig.json#module`. Apuntado para revisión cuando aparezca.
+- **JWT payload `role` queda stale** si se demuela un user mid-session. No es bug activo (la strategy re-lee `role` de la DB en cada request), pero futuras features que lean `payload.role` directo lo verían stale.
+
+### Próximo paso
+
+Feature 03 — Cambio forzado de contraseña en primer login (`features/03-first-login-password-change.md`). Workflow: TDD en módulo puro `passwordPolicy.validate`, implementación directa para el resto, feature-dev phases 5-6-7.
+
+---
+
 ## [0.1.0] — 2026-05-19 — Feature 01: Scaffolding e infraestructura
 
 ### Added

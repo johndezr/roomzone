@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npx shadcn-vue@latest add input label alert --yes)",
+      "Bash(npx vitest *)",
+      "Bash(pkill -f \"nuxt dev\")",
+      "Bash(lsof -nP -iTCP:3000 -sTCP:LISTEN -t)",
+      "Bash(xargs -r kill -9)",
+      "Bash(npm run *)",
+      "Bash(echo \"PID: $!\")",
+      "Read(//private/tmp/**)",
+      "Bash(curl -s -o /tmp/login.html -w \"HTTP %{http_code}\\\\n\" http://localhost:3000/login)",
+      "Read(//tmp/**)",
+      "Bash(curl -s -o /tmp/home.html -w \"HTTP %{http_code} loc=%{redirect_url}\\\\n\" http://localhost:3000/)",
+      "Bash(npm test *)",
+      "Bash(npx prisma *)",
+      "Bash(pkill -f \"nest start\")",
+      "Bash(lsof -nP -iTCP:3001 -sTCP:LISTEN -t)",
+      "Bash(curl -s http://localhost:3001/api/v1/health -w \" HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:3001/api/v1/auth/me -w \" HTTP %{http_code}\\\\n\")",
+      "Bash(time curl -s -X POST http://localhost:3001/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"noexiste@x.com\",\"password\":\"any\"}' -w \" HTTP %{http_code}\\\\n\")",
+      "Bash(time curl -s -X POST http://localhost:3001/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@roomzone.local\",\"password\":\"wrong\"}' -w \" HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@roomzone.local\",\"password\":\"ChangeMeAdmin1!\"}' -c /tmp/cookies.txt -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:3001/api/v1/auth/me -b /tmp/cookies.txt -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(npx jest *)",
+      "Bash(docker exec *)",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/me/password/initial -H \"Content-Type: application/json\" -b /tmp/cookies.txt -d '{\"nuevaPassword\":\"weak\",\"confirmarPassword\":\"weak\"}' -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/me/password/initial -H \"Content-Type: application/json\" -b /tmp/cookies.txt -c /tmp/cookies.txt -d '{\"nuevaPassword\":\"NuevaPass123!\",\"confirmarPassword\":\"NuevaPass123!\"}' -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@roomzone.local\",\"password\":\"NuevaPass123!\"}' -c /tmp/cookies.txt -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/me/password/initial -H \"Content-Type: application/json\" -b /tmp/cookies.txt -d '{\"nuevaPassword\":\"ChangeMeAdmin1!\",\"confirmarPassword\":\"ChangeMeAdmin1!\"}' -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/me/password/initial -H \"Content-Type: application/json\" -b /tmp/cookies.txt -c /tmp/cookies.txt -d '{\"newPassword\":\"NewSecure1\",\"confirmPassword\":\"NewSecure1\"}' -w \"\\\\nHTTP %{http_code}\\\\n\")"
+    ]
+  }
+}
