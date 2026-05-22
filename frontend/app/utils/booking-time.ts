@@ -31,6 +31,21 @@ export function formatSlotRange(startsAt: string, endsAt: string): string {
   return `${formatTime(startsAt)} – ${formatTime(endsAt)}`;
 }
 
+/** Fecha compacta de un instante ISO, en Canarias: "Mar 19 may". */
+export function formatCompactDate(iso: string): string {
+  const text = formatInTimeZone(new Date(iso), TIMEZONE, 'EEE d LLL', {
+    locale: es,
+  }).replace('.', '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Día largo de un instante ISO, en Canarias, sin capitalizar: "martes 19 mayo". */
+export function formatLongDate(iso: string): string {
+  return formatInTimeZone(new Date(iso), TIMEZONE, 'EEEE d LLLL', {
+    locale: es,
+  });
+}
+
 /** Próximo día entre semana (salta sábado y domingo). */
 export function nextWeekday(date: string): string {
   let next = shiftDay(date, 1);

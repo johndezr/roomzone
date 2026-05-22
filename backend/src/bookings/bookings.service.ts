@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import { addDays, addMinutes, format, parseISO } from 'date-fns';
+import { addDays, addMinutes, format, parseISO, subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { PrismaService } from '../prisma/prisma.service';
 import { TIMEZONE } from './booking-config';
@@ -62,6 +64,43 @@ export class BookingsService {
     return this.prisma.booking.create({
       data: { userId, startsAt, endsAt },
     });
+  }
+
+  /** Reservas del usuario: futuras (asc) y de los últimos 7 días (desc). */
+  async listMine(userId: string) {
+    const now = new Date();
+    const [upcoming, past] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: { userId, startsAt: { gt: now } },
+        orderBy: { startsAt: 'asc' },
+        select: { id: true, startsAt: true, endsAt: true },
+      }),
+      this.prisma.booking.findMany({
+        where: { userId, startsAt: { lte: now, gte: subDays(now, 7) } },
+        orderBy: { startsAt: 'desc' },
+        select: { id: true, startsAt: true, endsAt: true },
+      }),
+    ]);
+    return { upcoming, past };
+  }
+
+  /** Cancela (elimina físicamente) una reserva propia y aún no empezada. */
+  async cancel(userId: string, id: string) {
+    const booking = await this.prisma.booking.findUnique({ where: { id } });
+    if (!booking) {
+      throw new NotFoundException('La reserva no existe.');
+    }
+    if (booking.userId !== userId) {
+      throw new ForbiddenException(
+        'No puedes cancelar una reserva de otro usuario.',
+      );
+    }
+    if (booking.startsAt <= new Date()) {
+      throw new BadRequestException(
+        'No se pueden cancelar reservas ya empezadas o pasadas.',
+      );
+    }
+    await this.prisma.booking.delete({ where: { id } });
   }
 
   private async fetchDayBookings(date: string) {

@@ -36,6 +36,13 @@ async function handleLogout() {
 
         <div class="flex items-center gap-3">
           <NuxtLink
+            v-if="auth.user.value"
+            to="/mis-reservas"
+            class="text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            Mis reservas
+          </NuxtLink>
+          <NuxtLink
             v-if="auth.isAdmin.value"
             to="/admin"
             class="text-sm font-medium text-muted-foreground hover:text-foreground"

@@ -16,6 +16,20 @@ export interface CreateBookingPayload {
   duration: 30 | 60;
 }
 
+/** Una reserva del usuario, tal y como la devuelve `GET /bookings/mine`. */
+export interface MyBooking {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface MyBookings {
+  /** Reservas futuras, ordenadas ascendente. */
+  upcoming: MyBooking[];
+  /** Reservas de los últimos 7 días, ordenadas descendente. */
+  past: MyBooking[];
+}
+
 /**
  * useBookings — acceso a la API de reservas (vista día + crear reserva).
  *
@@ -33,5 +47,17 @@ export function useBookings() {
     return request('/bookings', { method: 'POST', body: payload });
   }
 
-  return { getDay, create };
+  function listMine(): Promise<MyBookings> {
+    return request<MyBookings>('/bookings/mine');
+  }
+
+  function cancel(id: string): Promise<void> {
+    // `$fetch` infiere tipos de ruta del path; un path dinámico dispara una
+    // recursión de tipos infinita. El cast a una ruta literal lo evita.
+    return request<void>(`/bookings/${id}` as '/bookings', {
+      method: 'DELETE',
+    });
+  }
+
+  return { getDay, create, listMine, cancel };
 }

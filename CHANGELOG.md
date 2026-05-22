@@ -25,6 +25,50 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.6.0] — 2026-05-22 — Feature 06: Mis reservas y cancelar
+
+### Added — Backend
+
+- **`GET /api/v1/bookings/mine`** — reservas del usuario autenticado en dos secciones: `upcoming` (futuras, `startsAt > now`, asc) y `past` (últimos 7 días, `startsAt <= now` y `>= now - 7d`, desc). Una query por sección vía `Promise.all`.
+- **`DELETE /api/v1/bookings/:id`** — cancela una reserva. Verifica existencia (`404`), propiedad (`403` si es de otro usuario) y que aún no haya empezado (`400` si `startsAt <= now`). Borrado físico — sin soft delete de reservas en el MVP. Responde `204`.
+
+### Added — Frontend
+
+- **Página `/mis-reservas`** — secciones "Próximas" (cards con botón Cancelar) y "Pasadas (últimos 7 días)" (solo lectura), cada una con título + contador. Empty state `border-dashed` + `CalendarOff` + CTA "Reservar la sala" cuando no hay ninguna reserva.
+- **`ReservationRow.vue`** (tests unit, 4 casos) — fila compacta "Mar 19 may · 10:00 – 11:00"; estilo `mio` (futura, con botón Cancelar) o `pasado` (sin botón).
+- **`CancelDialog.vue`** — dialog centrado de confirmación (primitivos `Dialog` de reka-ui), grid de 2 columnas "Volver" (outline) + "Cancelar reserva" (destructive).
+- **`useBookings`** — añadidos `listMine()` y `cancel(id)`.
+- **`booking-time.ts`** — `formatCompactDate` ("Mar 19 may") y `formatLongDate` ("martes 19 mayo"), ancladas a `Atlantic/Canary` + locale `es`.
+- **Optimistic remove** — al confirmar, la reserva desaparece de la lista al instante; si el `DELETE` falla se reinserta en su posición original + toast destructive. Toast de éxito al cancelar.
+- **Enlace "Mis reservas"** en el header del layout, visible para cualquier usuario autenticado.
+
+### Decisiones
+
+- **Cancelar = borrado físico.** El MVP no tiene soft delete de reservas. Tras cancelar, `GET /bookings/day` recalcula y el slot vuelve a `libre` automáticamente — sin estado extra que sincronizar.
+- **`$fetch` con path dinámico.** `DELETE /bookings/${id}` dispara una recursión de tipos en las rutas tipadas de `$fetch` (TS2321 "Excessive stack depth"). Se castea el path a una ruta literal para cortar la inferencia; el valor en runtime es el correcto.
+- **Workflow del proyecto revisado.** Esta es la primera feature que NO se implementa invocando el plugin `feature-dev`. La sección `## Workflow` del `.md` pasa a ser un checklist autocontenido de 4 pasos (Explorar → Implementar → Revisar → Changelog). Detalle y motivos en `docs/FLOW.md`, paso 9.
+
+### Code review (Paso 3 del Workflow)
+
+Review del diff (inline — diff pequeño y aditivo). Un hallazgo de severidad baja: `DELETE /bookings/:id` con un `id` mal formado hace que Prisma lance `P2023` → `500` en vez de `404`. No alcanzable desde la UI. Se deja así por coherencia con el coding standard "no defensive programming".
+
+### Verified
+
+- Backend: `tsc` limpio, 45 tests unit (sin tests nuevos — la lógica de la feature es CRUD sin módulo puro). Endpoints `/bookings/mine` y `/bookings/:id` protegidos por el guard JWT global.
+- Frontend: `nuxt typecheck` limpio, 23 tests unit (4 nuevos de `ReservationRow`).
+
+### Known issues / deferred
+
+- **Sin verificación end-to-end en navegador** — igual que en 0.5.0, la contraseña del admin sembrado fue cambiada en pruebas previas, así que falta un walkthrough manual (ver mis reservas, cancelar, comprobar slot libre en la vista día).
+- **E2E sin tests** — la hydration mismatch documentada desde 0.2.0 sigue activa; los criterios E2E de la feature 06 quedan pendientes de ese fix.
+- **`DELETE` con id mal formado → 500** — ver Code review.
+
+### Próximo paso
+
+Feature 07 — Cooldown. Lógica de bloqueo de 2h tras una reserva; estado visual `cooldown` de `TimeSlot` (ya previsto en el componente pero sin usar todavía).
+
+---
+
 ## [0.5.0] — 2026-05-22 — Feature 05: Booking foundation (vista día + reservar + festivos)
 
 ### Added — Backend
