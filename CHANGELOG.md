@@ -25,6 +25,57 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.7.0] — 2026-05-22 — Feature 07: Cooldown de 2h entre reservas
+
+### Added — Backend
+
+- **Módulo puro `cooldown.ts`** (`violatesCooldown`, TDD, 13 tests) — dado `(propuesta, reservas, userId)` devuelve la reserva propia que bloquea la propuesta por cooldown, o `null`. Una reserva `B` bloquea la propuesta `P` si el hueco entre ambas es menor que 2h (un hueco de exactamente 2h es válido). Bidireccional; ignora reservas de otros usuarios y solapamientos.
+- **`COOLDOWN_MINUTES = 120`** en `booking-config.ts`.
+- **Integración en `validateBooking`** — nuevo error `CooldownActivo`, comprobado tras `SlotOcupado`. `ValidateBookingInput` recibe `userId`; el resultado incluye la reserva que bloquea (`cooldownBooking`) para construir el mensaje.
+- **Integración en `generateSlots`** — los slots libres dentro de la ventana de cooldown del propio usuario se marcan con el nuevo estado `cooldown`.
+- **`POST /bookings`** devuelve `400` con `code: 'COOLDOWN_ACTIVE'` y mensaje que nombra la reserva concreta ("Tu reserva del [día] a las [hora] está dentro de tu ventana de cooldown.").
+
+### Added — Frontend
+
+- **`TimeSlot`** extendido con el estado `cooldown` — `bg-warning/10` + `border-warning/40`, texto "Bloqueado: cooldown 2h", icono `Clock`, no clickable.
+- **`reservar.vue`** — el error `COOLDOWN_ACTIVE` se muestra como toast **warning** (restricción esperable), no como error destructive.
+
+### Added — E2E
+
+- **`e2e/tests/cooldown.spec.ts`** — 2 tests Playwright para la feature 07; crean y limpian sus propias reservas vía API. Esquivan la hydration mismatch testeando a nivel de API (sin navegador) y de render SSR (sin interacción).
+
+### Changed
+
+- **`SlotState`** (backend y frontend) gana el valor `cooldown`.
+- **`reservar.vue`** — el `refresh()` tras crear una reserva se mueve al `finally`: en la feature 05 solo se refrescaba al fallar, pero ahora una reserva con éxito genera slots `cooldown` adyacentes que deben reflejarse al instante.
+
+### Decisiones
+
+- **Hueco de exactamente 2h = permitido.** El `.md` se contradecía (un AC decía "límite exacto OK", las reglas formales usaban intervalo cerrado). Resuelto con el desarrollador: ventana half-open `[fin, fin+2h)` — se bloquea solo si el hueco es estrictamente menor que 2h. El `.md` se corrigió en consecuencia.
+- **Cooldown derivado, sin parámetro nuevo.** El `.md` sugería pasar `reservasDelUsuario` a `generateSlots`, pero este ya recibe todas las reservas + `userId`, así que `violatesCooldown` filtra internamente.
+- **Sin tooltip hover.** El `.md` pedía un tooltip; siguiendo la decisión de 0.5.0 (mobile-first, sin hover), el estado se comunica con el texto "Bloqueado: cooldown 2h" + icono `Clock`, más un `title` nativo como pista en desktop.
+
+### Code review (Paso 3 del Workflow)
+
+Review del diff (inline). Un hallazgo, corregido: tras una reserva con éxito faltaba el `refresh()`, así que los slots que pasaban a `cooldown` no aparecían hasta recargar la página.
+
+### Verified
+
+- Backend: `tsc` limpio, 65 tests unit (+20: 13 de `cooldown`, 4 de `validateBooking`, 3 de `generateSlots`).
+- Frontend: `nuxt typecheck` limpio, 24 tests unit (+1 de `TimeSlot` para el estado cooldown).
+- E2E: `e2e/tests/cooldown.spec.ts` (Playwright), 2 tests, ambos pasan. Test de API: ciclo completo del cooldown (rechazo de la reserva adyacente con `COOLDOWN_ACTIVE`, aceptación a 2h exactas, liberación tras cancelar). Test de UI: la vista día renderiza los slots en estado `cooldown` con su aviso.
+
+### Known issues / deferred
+
+- **El E2E esquiva la hydration mismatch, no la resuelve.** `cooldown.spec.ts` verifica vía API (sin navegador) y vía render SSR (sin interacción), así que no depende de la hidratación. La mismatch documentada desde 0.2.0 sigue bloqueando cualquier E2E basado en clicks reales.
+- **Credenciales del admin**: la contraseña vigente en `roomzone_dev` es `ChangeMeAdmin1!` (la del seed). El e2e antiguo `layout-header.spec.ts` usa `NewSecure3`, desactualizada — ese test fallará hasta que se corrija.
+
+### Próximo paso
+
+Feature 08 — Booking concurrency. Estrategia para evitar la doble reserva del mismo slot ante peticiones concurrentes.
+
+---
+
 ## [0.6.0] — 2026-05-22 — Feature 06: Mis reservas y cancelar
 
 ### Added — Backend

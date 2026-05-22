@@ -10,14 +10,22 @@ const FAR_WEEKDAY = '2026-09-03'; // jueves, a más de 30 días
 const BEFORE = new Date('2026-06-01T00:00:00Z'); // antes del día de prueba
 const AFTER = new Date('2026-06-10T00:00:00Z'); // después del día de prueba
 
+const USER = 'user-1';
+const OTHER = 'user-2';
+
 /** Inicio del slot `index` de un día. */
 function slot(date: string, index: number): Date {
   return slotStartsForDate(date)[index];
 }
 
-function booking(date: string, index: number, durationMin: number): BookingInterval {
+function booking(
+  date: string,
+  index: number,
+  durationMin: number,
+  userId: string = USER,
+): BookingInterval {
   const startsAt = slot(date, index);
-  return { startsAt, endsAt: addMinutes(startsAt, durationMin), userId: 'x' };
+  return { startsAt, endsAt: addMinutes(startsAt, durationMin), userId };
 }
 
 describe('validateBooking', () => {
@@ -25,6 +33,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -35,6 +44,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 20), durationMinutes: 60 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -45,6 +55,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(SATURDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -55,6 +66,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: true,
       now: BEFORE,
     });
@@ -65,6 +77,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: AFTER,
     });
@@ -75,6 +88,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(FAR_WEEKDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -86,6 +100,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt, durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: subDays(startsAt, 30), // ahora == startsAt - 30 días exactos
     });
@@ -96,6 +111,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 1), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: subDays(slot(WEEKDAY, 0), 30), // límite cae justo en el slot 0
     });
@@ -106,6 +122,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: addMinutes(slot(WEEKDAY, 0), 15), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -116,6 +133,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: addMinutes(slot(WEEKDAY, 0), -30), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -126,6 +144,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 21), durationMinutes: 60 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -136,6 +155,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 0), durationMinutes: 45 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -146,6 +166,7 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(WEEKDAY, 0), durationMinutes: 30 },
       dayBookings: [booking(WEEKDAY, 0, 30)],
+      userId: USER,
       isHoliday: false,
       now: BEFORE,
     });
@@ -156,9 +177,62 @@ describe('validateBooking', () => {
     const result = validateBooking({
       proposal: { startsAt: slot(SATURDAY, 0), durationMinutes: 30 },
       dayBookings: [],
+      userId: USER,
       isHoliday: false,
       now: AFTER,
     });
     expect(result).toEqual({ ok: false, error: 'DiaCerrado' });
+  });
+
+  it('rechaza con CooldownActivo si hay una reserva propia adyacente', () => {
+    const propia = booking(WEEKDAY, 4, 60, USER); // 10:00–11:00
+    const result = validateBooking({
+      proposal: { startsAt: slot(WEEKDAY, 6), durationMinutes: 30 }, // 11:00–11:30
+      dayBookings: [propia],
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: 'CooldownActivo',
+      cooldownBooking: propia,
+    });
+  });
+
+  it('acepta una reserva con hueco de exactamente 2h respecto a una propia', () => {
+    const result = validateBooking({
+      proposal: { startsAt: slot(WEEKDAY, 10), durationMinutes: 30 }, // 13:00–13:30
+      dayBookings: [booking(WEEKDAY, 4, 60, USER)], // 10:00–11:00
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it('una reserva adyacente de otro usuario no dispara cooldown', () => {
+    const result = validateBooking({
+      proposal: { startsAt: slot(WEEKDAY, 6), durationMinutes: 30 }, // 11:00–11:30
+      dayBookings: [booking(WEEKDAY, 4, 60, OTHER)], // 10:00–11:00 de otro
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it('SlotOcupado tiene prioridad sobre CooldownActivo', () => {
+    const result = validateBooking({
+      proposal: { startsAt: slot(WEEKDAY, 4), durationMinutes: 30 }, // 10:00–10:30
+      dayBookings: [
+        booking(WEEKDAY, 4, 30, USER), // 10:00–10:30 — solapa la propuesta
+        booking(WEEKDAY, 8, 30, USER), // 12:00–12:30 — dentro del cooldown
+      ],
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    expect(result).toEqual({ ok: false, error: 'SlotOcupado' });
   });
 });

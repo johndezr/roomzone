@@ -6,8 +6,14 @@ import {
   slotStartsForDate,
   type TimeInterval,
 } from './booking-time';
+import { violatesCooldown } from './cooldown';
 
-export type SlotState = 'libre' | 'ocupado-mio' | 'ocupado-otro' | 'pasado';
+export type SlotState =
+  | 'libre'
+  | 'ocupado-mio'
+  | 'ocupado-otro'
+  | 'pasado'
+  | 'cooldown';
 
 /** Una reserva existente, con el usuario que la hizo. */
 export interface BookingInterval extends TimeInterval {
@@ -65,6 +71,10 @@ function slotState(slot: TimeInterval, input: GenerateSlotsInput): SlotState {
   const booking = input.bookings.find((b) => overlaps(slot, b));
   if (booking) {
     return booking.userId === input.userId ? 'ocupado-mio' : 'ocupado-otro';
+  }
+  // Slot libre, salvo que caiga en la ventana de cooldown del propio usuario.
+  if (violatesCooldown(slot, input.bookings, input.userId)) {
+    return 'cooldown';
   }
   return 'libre';
 }

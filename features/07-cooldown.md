@@ -6,9 +6,10 @@ Regla anti-monopolización: un usuario no puede tener reservas cuyo inicio caiga
 
 Backend:
 
-- Módulo puro de **cálculo de cooldown** (o extendido en el módulo de validación de feature 05): dado `(reservaPropuesta, reservasDelUsuario)`, devuelve `true` si la propuesta viola la regla. Es decir:
-  - Cualquier reserva propia cuyo `[fin, fin + 2h]` solape con `reservaPropuesta.startsAt`.
-  - O cualquier reserva propia cuyo `startsAt` caiga dentro de `[reservaPropuesta.endsAt, reservaPropuesta.endsAt + 2h]`.
+- Módulo puro de **cálculo de cooldown** `violatesCooldown(propuesta, reservas, userId)`: filtra `reservas` a las del usuario y devuelve la reserva propia que bloquea la propuesta, o `null` si ninguna. Una reserva propia `B` bloquea la propuesta `P` cuando el hueco entre ambas es **menor que 2h** — un hueco de exactamente 2h es válido:
+  - `B` antes de `P`: `B.fin <= P.inicio < B.fin + 2h`.
+  - `B` después de `P`: `P.fin <= B.inicio < P.fin + 2h`.
+  - Las reservas de otros usuarios y los solapamientos (eso es `SlotOcupado`) no cuentan.
 - Integración en `POST /api/v1/bookings`: si viola cooldown, devuelve `400` con código de error específico (ej. `code: 'COOLDOWN_ACTIVE'`) y mensaje claro en español indicando qué reserva concreta lo bloquea ("Tu reserva del [día] a las [hora] está dentro de tu ventana de cooldown.").
 - Integración en `GET /api/v1/bookings/day`: el módulo de generación de slots ahora también recibe `reservasDelUsuario` y marca los slots que están bloqueados por cooldown del propio usuario con estado `cooldown`. Slot libre para otros usuarios sigue ocupando ese estado; "cooldown" es siempre relativo al usuario que pide.
 - Cancelar una reserva (feature 06) ya libera el cooldown automáticamente porque la próxima llamada a `/bookings/day` ya no incluirá esa reserva en el cálculo.
@@ -20,13 +21,16 @@ Frontend:
 
 ## Workflow
 
-- **TDD**: sí, EXHAUSTIVO, en:
-  - **Back**: módulo puro `violatesCooldown(propuesta, propiasReservas)` — devuelve `true` si la propuesta viola la regla de 2h-desde-el-fin contra cualquier reserva del usuario. Validación bidireccional (hacia adelante y hacia atrás), boundary exacto a 2h, encadenamientos múltiples, no afecta a reservas de otros usuarios. Función pura — ideal para TDD.
-- **Implementación directa**: integración del módulo en `validateBooking` (feature 05) para rechazar `POST /bookings` con error `CooldownActivo`, integración en `generateSlots` (feature 05) para marcar slots con estado `cooldown` en el `GET /bookings/day`, extensión del componente Vue `TimeSlot` para soportar el estado `cooldown`.
-- **feature-dev**: phases 2, 5, 6, 7.
-- **Notas**: si hay algo en este proyecto que GRITA TDD, es esto — las reglas de cooldown tienen boundaries precisos donde un off-by-one rompe el comportamiento entero. La fase 2 explora cómo quedaron los módulos puros de feature 05 (`validateBooking`, `generateSlots`) para extenderlos limpiamente sin romper sus tests previos.
-
-> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+- **TDD**: sí, EXHAUSTIVO — módulo puro `violatesCooldown(propuesta, reservasDelUsuario)`. Cobertura: boundary exacto a 2h, validación bidireccional (hacia adelante y hacia atrás), encadenamientos múltiples, y que no afecta a reservas de otros usuarios.
+- **Pasos**:
+  1. Explora los módulos puros de la feature 05 (`booking-validation.ts`, `slots.ts`, `booking-time.ts`, `booking-config.ts`) y cómo `bookings.service.ts` les pasa las reservas — para extenderlos sin romper sus tests previos.
+  2. Implementa:
+     - Ciclos TDD red-green-refactor del módulo puro de cooldown.
+     - Integración en `validateBooking` (rechazo de `POST /bookings` con error `CooldownActivo`) y en `generateSlots` (marca slots con estado `cooldown` en `GET /bookings/day`).
+     - Extensión del componente `TimeSlot` para soportar el estado `cooldown`.
+  3. Revisa el diff con el skill `code-review` y corrige lo que aplique.
+  4. Actualiza `CHANGELOG.md` con lo construido.
+- **Notas**: si algo en este proyecto GRITA TDD, es esto — las reglas de cooldown tienen boundaries precisos donde un off-by-one rompe el comportamiento entero.
 
 ## Acceptance criteria
 
@@ -35,7 +39,7 @@ Frontend:
 - [ ] Reservar 10:00–11:00 y luego reservar 13:00–13:30 → OK (límite exacto, aplicable a slots de 30 min).
 - [ ] Tras cancelar una reserva, los slots que estaban en cooldown por ella vuelven a aparecer como libres en `/reservar`.
 - [ ] En vista día, los slots bloqueados por cooldown para el usuario actual se muestran con estilo warning + texto + tooltip.
-- [ ] El cooldown se aplica también hacia atrás: si reservo 13:00–13:30 y luego intento reservar 10:00–11:00, también falla.
+- [ ] El cooldown se aplica también hacia atrás: si reservo 12:30–13:00 y luego intento reservar 10:00–11:00, también falla (hueco de 1h30 < 2h).
 - [ ] El cooldown solo afecta al propio usuario; las reservas de otros usuarios no generan cooldown para mí.
 - [ ] Módulo de cooldown cubierto por tests unit: caso boundary exacto, encadenamientos múltiples, validación bidireccional (hacia adelante y hacia atrás), no afecta a otros usuarios.
 - [ ] E2E: cooldown bloquea reserva inmediatamente posterior, mensaje claro, cancelar libera y permite volver a reservar.

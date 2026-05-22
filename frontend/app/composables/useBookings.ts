@@ -1,5 +1,10 @@
-/** Estado de un slot tal y como lo devuelve el backend (sin cooldown todavía). */
-export type SlotState = 'libre' | 'ocupado-mio' | 'ocupado-otro' | 'pasado';
+/** Estado de un slot tal y como lo devuelve el backend. */
+export type SlotState =
+  | 'libre'
+  | 'ocupado-mio'
+  | 'ocupado-otro'
+  | 'pasado'
+  | 'cooldown';
 
 export interface DaySlot {
   startsAt: string;

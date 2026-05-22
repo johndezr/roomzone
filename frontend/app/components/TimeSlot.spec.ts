@@ -53,6 +53,14 @@ describe('TimeSlot', () => {
     expect(wrapper.emitted('reserve')).toBeFalsy();
   });
 
+  it('estado cooldown muestra "Bloqueado: cooldown 2h" y no es un botón', () => {
+    const wrapper = mount(TimeSlot, {
+      props: { time: '11:00 – 11:30', state: 'cooldown' },
+    });
+    expect(wrapper.element.tagName).toBe('DIV');
+    expect(wrapper.text()).toContain('Bloqueado: cooldown 2h');
+  });
+
   it('el prop `sub` sobreescribe el texto secundario por defecto', () => {
     const wrapper = mount(TimeSlot, {
       props: { time: '08:00 – 08:30', state: 'libre', sub: 'Texto custom' },

@@ -14,7 +14,7 @@ import {
   formatTime,
   formatSlotRange,
 } from '~/utils/booking-time';
-import { extractMessage } from '~/utils/api-error';
+import { extractMessage, type ApiError } from '~/utils/api-error';
 
 const { getDay, create } = useBookings();
 
@@ -101,14 +101,22 @@ async function confirmReserve(duration: 30 | 60) {
       `Reserva confirmada para el ${formatDayHeading(date.value)} a las ${formatTime(startsAt)}.`,
     );
   } catch (err) {
-    // Revierte el optimistic update y resincroniza con el servidor.
+    // Revierte el optimistic update; el refresh del finally resincroniza.
     affected.forEach((i, j) => {
       const s = activeDay.slots[i];
       if (s && previous[j]) s.state = previous[j]!;
     });
-    toast.error(extractMessage(err, 'No se pudo crear la reserva.'));
-    await refresh();
+    const message = extractMessage(err, 'No se pudo crear la reserva.');
+    // El cooldown es una restricción esperable, no un fallo: toast warning.
+    if ((err as ApiError).data?.code === 'COOLDOWN_ACTIVE') {
+      toast.warning(message);
+    } else {
+      toast.error(message);
+    }
   } finally {
+    // Reconcilia con el servidor: confirma la reserva y refleja los slots que
+    // pasan a cooldown, o revierte si el create falló.
+    await refresh();
     creating.value = false;
   }
 }

@@ -131,7 +131,8 @@ describe('generateSlots', () => {
     if (result.closed) throw new Error('no debería estar cerrado');
     expect(result.slots[0].state).toBe('ocupado-mio');
     expect(result.slots[1].state).toBe('ocupado-mio');
-    expect(result.slots[2].state).toBe('libre');
+    // El slot 2 ya no está ocupado; queda en cooldown por la reserva propia.
+    expect(result.slots[2].state).toBe('cooldown');
   });
 
   it('con "ahora" a mitad de día, los slots ya empezados son pasado y el resto libre', () => {
@@ -174,5 +175,48 @@ describe('generateSlots', () => {
     });
     if (result.closed) throw new Error('no debería estar cerrado');
     expect(result.slots[0].state).toBe('pasado');
+  });
+
+  it('marca con cooldown los slots libres dentro de la ventana de 2h del usuario', () => {
+    // Reserva propia 10:00–11:00 (slots 4 y 5).
+    const result = generateSlots({
+      date: WEEKDAY,
+      bookings: [booking(WEEKDAY, 4, 60, USER)],
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    if (result.closed) throw new Error('no debería estar cerrado');
+    expect(result.slots[4].state).toBe('ocupado-mio');
+    expect(result.slots[6].state).toBe('cooldown'); // 11:00, hueco 0
+    expect(result.slots[9].state).toBe('cooldown'); // 12:30, hueco 1h30
+    expect(result.slots[10].state).toBe('libre'); // 13:00, hueco 2h exactas
+  });
+
+  it('el cooldown solo afecta al propio usuario, no por reservas de otros', () => {
+    // Reserva 10:00–11:00 de OTRO usuario.
+    const result = generateSlots({
+      date: WEEKDAY,
+      bookings: [booking(WEEKDAY, 4, 60, OTHER)],
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    if (result.closed) throw new Error('no debería estar cerrado');
+    expect(result.slots[6].state).toBe('libre');
+  });
+
+  it('el cooldown también se aplica a slots anteriores a una reserva del usuario', () => {
+    // Reserva propia 12:30–13:00 (slot 9).
+    const result = generateSlots({
+      date: WEEKDAY,
+      bookings: [booking(WEEKDAY, 9, 30, USER)],
+      userId: USER,
+      isHoliday: false,
+      now: BEFORE,
+    });
+    if (result.closed) throw new Error('no debería estar cerrado');
+    expect(result.slots[6].state).toBe('cooldown'); // 11:00–11:30, hueco 1h
+    expect(result.slots[2].state).toBe('libre'); // 09:00–09:30, hueco 3h
   });
 });

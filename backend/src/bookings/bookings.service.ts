@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { addDays, addMinutes, format, parseISO, subDays } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { PrismaService } from '../prisma/prisma.service';
 import { TIMEZONE } from './booking-config';
@@ -13,7 +14,7 @@ import { generateSlots } from './slots';
 import { validateBooking, type BookingError } from './booking-validation';
 import { HolidaysService } from './holidays.service';
 
-const ERROR_MESSAGES: Record<BookingError, string> = {
+const ERROR_MESSAGES: Record<Exclude<BookingError, 'CooldownActivo'>, string> = {
   SlotEnPasado: 'No puedes reservar un horario que ya ha pasado.',
   FueraDeHorario:
     'El horario seleccionado está fuera del horario de la sala (L-V, 08:00–19:00).',
@@ -22,6 +23,15 @@ const ERROR_MESSAGES: Record<BookingError, string> = {
   MasDe30DiasEnFuturo:
     'Solo puedes reservar con un máximo de 30 días de antelación.',
 };
+
+/** Mensaje de cooldown, nombrando la reserva propia que bloquea la propuesta. */
+function cooldownMessage(blocking: { startsAt: Date }): string {
+  const dia = formatInTimeZone(blocking.startsAt, TIMEZONE, "EEEE d 'de' MMMM", {
+    locale: es,
+  });
+  const hora = formatInTimeZone(blocking.startsAt, TIMEZONE, 'HH:mm');
+  return `Tu reserva del ${dia} a las ${hora} está dentro de tu ventana de cooldown.`;
+}
 
 @Injectable()
 export class BookingsService {
@@ -48,11 +58,18 @@ export class BookingsService {
     const validation = validateBooking({
       proposal: { startsAt, durationMinutes: duration },
       dayBookings,
+      userId,
       isHoliday,
       now,
     });
 
     if (!validation.ok) {
+      if (validation.error === 'CooldownActivo') {
+        throw new BadRequestException({
+          message: cooldownMessage(validation.cooldownBooking),
+          code: 'COOLDOWN_ACTIVE',
+        });
+      }
       const message = ERROR_MESSAGES[validation.error];
       if (validation.error === 'SlotOcupado') {
         throw new ConflictException(message);
