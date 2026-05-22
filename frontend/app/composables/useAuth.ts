@@ -43,12 +43,12 @@ export function useAuth() {
     return res.user;
   }
 
-  async function logout(): Promise<void> {
+  async function logout(redirectTo = '/login'): Promise<void> {
     try {
       await request('/auth/logout', { method: 'POST' });
     } finally {
       user.value = null;
-      await navigateTo('/login');
+      await navigateTo(redirectTo);
     }
   }
 

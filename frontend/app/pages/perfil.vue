@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue';
-import { LogOut } from 'lucide-vue-next';
+import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { Button } from '~/components/ui/button';
 import ProfileDataForm from '~/components/forms/ProfileDataForm.vue';
 import ChangePasswordForm from '~/components/forms/ChangePasswordForm.vue';
 import { extractMessage } from '~/utils/api-error';
@@ -22,7 +20,6 @@ const profileLoading = ref(false);
 const profileError = ref<string | null>(null);
 const passwordLoading = ref(false);
 const passwordError = ref<string | null>(null);
-const passwordFormRef = useTemplateRef<{ reset: () => void }>('passwordFormRef');
 
 async function handleProfileSubmit(payload: {
   firstName: string;
@@ -54,17 +51,13 @@ async function handlePasswordSubmit(payload: {
   passwordError.value = null;
   try {
     await request('/me/password', { method: 'POST', body: payload });
-    toast.success('Contraseña actualizada.');
-    passwordFormRef.value?.reset();
+    // Tras cambiar la contraseña cerramos sesión y mandamos a login.
+    await auth.logout('/login?passwordChanged=1');
   } catch (err) {
     passwordError.value = extractMessage(err, 'No se pudo cambiar la contraseña.');
   } finally {
     passwordLoading.value = false;
   }
-}
-
-async function handleLogout() {
-  await auth.logout();
 }
 </script>
 
@@ -97,24 +90,12 @@ async function handleLogout() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm
-            ref="passwordFormRef"
             :loading="passwordLoading"
             :error="passwordError"
             @submit="handlePasswordSubmit"
           />
         </CardContent>
       </Card>
-
-      <div class="flex justify-center pt-2">
-        <Button
-          variant="ghost"
-          class="text-destructive hover:text-destructive hover:bg-destructive/10"
-          @click="handleLogout"
-        >
-          <LogOut class="size-4" />
-          Cerrar sesión
-        </Button>
-      </div>
     </div>
   </main>
 </template>

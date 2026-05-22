@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import * as z from 'zod';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -32,6 +32,14 @@ const firstName = ref(props.initialFirstName);
 const lastName = ref(props.initialLastName);
 const phone = ref(props.initialPhone ?? '');
 const errors = reactive<{ firstName?: string; lastName?: string; phone?: string }>({});
+
+// El botón solo se habilita si algún campo difiere de su valor inicial.
+const isDirty = computed(
+  () =>
+    firstName.value.trim() !== props.initialFirstName.trim() ||
+    lastName.value.trim() !== props.initialLastName.trim() ||
+    phone.value.trim() !== (props.initialPhone ?? '').trim(),
+);
 
 function onSubmit() {
   errors.firstName = undefined;
@@ -67,11 +75,11 @@ function onSubmit() {
     </Alert>
 
     <div class="space-y-1.5">
-      <Label for="profile-email">Email</Label>
-      <Input id="profile-email" type="email" :value="email" disabled />
+      <Label>Email</Label>
       <p class="text-xs text-muted-foreground">
-        Contacta con el administrador para cambiar tu email.
+        El email no se puede cambiar. Contacta con el administrador si necesitas modificarlo.
       </p>
+      <p class="text-sm font-medium">{{ email }}</p>
     </div>
 
     <div class="space-y-1.5">
@@ -108,7 +116,7 @@ function onSubmit() {
       <p v-if="errors.phone" class="text-xs text-destructive">{{ errors.phone }}</p>
     </div>
 
-    <Button type="submit" :disabled="loading">
+    <Button type="submit" :disabled="loading || !isDirty">
       <span v-if="loading">Guardando…</span>
       <span v-else>Guardar cambios</span>
     </Button>

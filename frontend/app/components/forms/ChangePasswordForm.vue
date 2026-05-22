@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import * as z from 'zod';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -36,14 +36,10 @@ const errors = reactive<{
   confirmPassword?: string;
 }>({});
 
-function reset() {
-  currentPassword.value = '';
-  newPassword.value = '';
-  confirmPassword.value = '';
-  errors.currentPassword = undefined;
-  errors.newPassword = undefined;
-  errors.confirmPassword = undefined;
-}
+// El botón solo se habilita si el usuario ha empezado a escribir en algún campo.
+const isDirty = computed(
+  () => !!currentPassword.value || !!newPassword.value || !!confirmPassword.value,
+);
 
 function onSubmit() {
   errors.currentPassword = undefined;
@@ -66,8 +62,6 @@ function onSubmit() {
 
   emit('submit', result.data);
 }
-
-defineExpose({ reset });
 </script>
 
 <template>
@@ -114,7 +108,7 @@ defineExpose({ reset });
       </p>
     </div>
 
-    <Button type="submit" :disabled="loading">
+    <Button type="submit" :disabled="loading || !isDirty">
       <span v-if="loading">Cambiando…</span>
       <span v-else>Cambiar contraseña</span>
     </Button>

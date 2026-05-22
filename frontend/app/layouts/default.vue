@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { User, LogOut } from 'lucide-vue-next';
 import { Toaster } from '~/components/ui/sonner';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from '~/components/ui/dropdown-menu';
 
 const auth = useAuth();
 
@@ -9,6 +18,10 @@ const initials = computed(() => {
   if (!u) return '';
   return `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase();
 });
+
+async function handleLogout() {
+  await auth.logout();
+}
 </script>
 
 <template>
@@ -29,14 +42,43 @@ const initials = computed(() => {
           >
             Admin
           </NuxtLink>
-          <NuxtLink
-            v-if="auth.user.value"
-            to="/perfil"
-            class="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
-            :aria-label="`Perfil de ${auth.user.value.firstName}`"
-          >
-            {{ initials }}
-          </NuxtLink>
+
+          <DropdownMenu v-if="auth.user.value">
+            <DropdownMenuTrigger as-child>
+              <button
+                type="button"
+                class="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="`Cuenta de ${auth.user.value.firstName}`"
+              >
+                {{ initials }}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-56">
+              <DropdownMenuLabel class="flex flex-col gap-0.5">
+                <span class="font-medium">
+                  {{ auth.user.value.firstName }} {{ auth.user.value.lastName }}
+                </span>
+                <span class="text-xs font-normal text-muted-foreground">
+                  {{ auth.user.value.email }}
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem as-child>
+                <NuxtLink to="/perfil">
+                  <User />
+                  Perfil
+                </NuxtLink>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                class="text-destructive focus:text-destructive"
+                @select="handleLogout"
+              >
+                <LogOut class="text-destructive" />
+                Cerrar sesión
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>
