@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const ADMIN_EMAIL = 'admin@roomzone.local';
-const ADMIN_PASSWORD = 'NewSecure3';
+const ADMIN_PASSWORD = 'ChangeMeAdmin1!';
 const BACKEND_BASE = 'http://localhost:3001/api/v1';
 
 /**
@@ -25,15 +25,18 @@ test.describe('Default layout — header con avatar y nav (feature 04)', () => {
     await expect(wordmark).toBeVisible();
     await expect(wordmark).toHaveAttribute('href', '/');
 
+    const misReservas = page.getByRole('link', { name: 'Mis reservas' });
+    await expect(misReservas).toBeVisible();
+    await expect(misReservas).toHaveAttribute('href', '/mis-reservas');
+
     const adminLink = page.getByRole('link', { name: 'Admin', exact: true });
     await expect(adminLink).toBeVisible();
     await expect(adminLink).toHaveAttribute('href', '/admin');
 
-    // Avatar link — aria-label contiene "Perfil de <firstName>", iniciales en el text
-    const avatar = page.getByRole('link', { name: /^Perfil de/i });
+    // El avatar es el trigger del menú de cuenta: un botón "Cuenta de <nombre>".
+    const avatar = page.getByRole('button', { name: /^Cuenta de/i });
     await expect(avatar).toBeVisible();
-    await expect(avatar).toHaveAttribute('href', '/perfil');
-    // Las iniciales son 2 letras mayúsculas
+    // Las iniciales son 2 letras mayúsculas.
     await expect(avatar).toHaveText(/^[A-Z]{2}$/);
   });
 
@@ -42,7 +45,7 @@ test.describe('Default layout — header con avatar y nav (feature 04)', () => {
     await page.goto('/perfil');
 
     await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Perfil de/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Cuenta de/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Perfil', level: 1 })).toBeVisible();
   });
 
@@ -50,6 +53,6 @@ test.describe('Default layout — header con avatar y nav (feature 04)', () => {
     await page.goto('/login');
     // Sin sesión + layout: false en login.vue → no debe haber Admin link ni avatar
     await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /^Perfil de/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Cuenta de/i })).toHaveCount(0);
   });
 });
