@@ -1,6 +1,6 @@
 ---
 name: to-features
-description: Break a plan, spec, or PRD into independently-grabbable feature files written to /features/ as numbered .md files using tracer-bullet vertical slices. Each file includes a `## Workflow` section that assigns TDD usage and feature-dev plugin phases per feature. Use when the user wants to convert a plan into local feature files without using any external issue tracker. Variant of `to-issues` without GitHub/Linear integration.
+description: Break a plan, spec, or PRD into independently-grabbable feature files written to /features/ as numbered .md files using tracer-bullet vertical slices. Each file includes a `## Workflow` section that declares TDD usage and an explicit, self-contained implementation checklist per feature. Use when the user wants to convert a plan into local feature files without using any external issue tracker. Variant of `to-issues` without GitHub/Linear integration.
 ---
 
 # To Features (local file variant)
@@ -49,28 +49,37 @@ Iterate until the user approves the breakdown.
 
 ### 5. Propose workflow per feature
 
-Once the breakdown is approved, propose a `## Workflow` block for each feature. The workflow defines two things:
+Once the breakdown is approved, propose a `## Workflow` block for each feature. The workflow declares two things:
 
 1. **TDD**: whether the feature uses test-driven development, and on which specific modules/components.
-2. **feature-dev phases**: which phases of the `feature-dev` Anthropic plugin to execute for this feature (not all features need all 7).
+2. **Steps**: a short, explicit checklist of how to execute the feature.
 
-Apply the heuristics in the "Workflow assignment heuristics" section below to make an initial proposal. Present it as a table:
+The feature `.md` is itself the spec — what to build, the API contract, the UI behavior and the acceptance criteria are already captured in its other sections. The Workflow section is NOT a product-discovery process; it is a concise, self-contained execution checklist for an already-specified feature. It must never delegate to a generic multi-phase development skill — that would re-do discovery work the `.md` already contains.
 
-| # | Title | TDD | feature-dev phases |
-|---|---|---|---|
-| 01 | Title | no | 5-6-7 |
-| 02 | Title | sí (X module, Y component) | 5-6-7 |
-| 05 | Title | sí EXHAUSTIVO (Z module) | 2-4-5-6-7 |
-| ... | | | |
+Every feature's Workflow follows the same 4-step backbone:
+
+1. **Explorar** — read the relevant existing code to reuse patterns. Omit for the first features of a greenfield project (nothing to explore yet).
+2. **Implementar** — build the Backend/Frontend described in the file, meeting the acceptance criteria and respecting the design reference. TDD cycles live inside this step if marked.
+3. **Revisar** — review the diff with the `code-review` skill (code-quality gate: simple, DRY, correct). Use `security-review` for security-sensitive features.
+4. **Changelog** — update `CHANGELOG.md` with what was built.
+
+See "Adjusting the step backbone" below for the few cases that need a deviation.
+
+Apply the TDD heuristics below to make an initial proposal. Present it as a table:
+
+| # | Title | TDD |
+|---|---|---|
+| 01 | Title | no |
+| 02 | Title | sí (X module, Y component) |
+| 05 | Title | sí EXHAUSTIVO (Z module) |
+| ... | | |
 
 Ask the user:
 - Does the TDD assignment make sense for each feature? Too aggressive, too lenient?
-- Are the feature-dev phases right? Any feature that should run all phases or skip more?
 - Any features where TDD should be partial (some modules yes, others no)?
+- Any feature that needs a deviation from the 4-step backbone?
 
 Iterate until approved.
-
-**Note**: if the project does not use the `feature-dev` plugin, set the line to `feature-dev: n/a` for every feature and the Workflow section becomes effectively just a TDD declaration. The skill assumes both conventions but degrades gracefully.
 
 ### 6. Create the feature files
 
@@ -100,11 +109,14 @@ Avoid specific file paths or code snippets — they go stale fast. Exception: if
 ## Workflow
 
 - **TDD**: <no | sí, en X y Y módulos | parcial, en Z>
-- **Implementación directa (sin TDD)**: <componentes/módulos que NO van con TDD>
-- **feature-dev**: phases <list, e.g. "5-6-7" or "2-5-6-7" or "2-4-5-6-7">
-- **Notas**: <opcional — observaciones de exploración o arquitectura específicas>
+- **Pasos**:
+  1. Explora <código existente relevante> para reusar patrones. <omitir si aún no hay codebase>
+  2. Implementa el Backend y el Frontend de abajo, cumpliendo los Acceptance criteria y la Design reference. <ciclos TDD para X si TDD está marcado>
+  3. Revisa el diff con el skill `code-review` y corrige lo que aplique.
+  4. Actualiza `CHANGELOG.md` con lo construido.
+- **Notas**: <opcional — observaciones de exploración o un paso extra específico>
 
-> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+> Recordatorio: si TDD está marcado, los ciclos red-green-refactor van dentro del paso 2 (Implementar) para los módulos indicados; el resto es implementación directa. No son dos procesos paralelos.
 
 (Omit the recordatorio block for features with `TDD: no` — otherwise it's noise.)
 
@@ -146,23 +158,15 @@ Use these rules to propose the `## Workflow` block in step 5. They are conventio
 - When the feature has a mix: a piece that can be extracted as a pure helper (TDD-able) plus integration work that must run against real infra (better with E2E or integration tests, not unit TDD).
 - Example: a "cascade delete" feature where the rule of "which records to cascade" is pure (TDD) but the actual transactional delete is integration.
 
-### When to include each feature-dev phase
+### Adjusting the step backbone
 
-| Phase | Include when |
-|---|---|
-| 1 Discovery | Skip always when the feature `.md` and source spec (PRD) already describe what to build clearly. |
-| 2 Exploration | Skip on the first few features of a greenfield project (no codebase to explore yet). Include once there are 2-3 implemented features with patterns worth reusing. |
-| 3 Clarification | Skip always when product decisions are already in the PRD and acceptance criteria. |
-| 4 Architecture | Include only when there is a real architectural decision to design (multiple viable approaches with trade-offs). Skip when the architecture is already pinned in the spec. |
-| 5 Implementation | Always — this is where the feature gets built. TDD lives inside this phase if marked. |
-| 6 Quality review | Always — the 3 parallel code-reviewer agents catch issues before closing the feature. |
-| 7 Summary | Always — closes the feature and updates CHANGELOG. |
+The 4-step backbone (Explorar → Implementar → Revisar → Changelog) fits almost every feature, because the `.md` already carries the product spec. Deviate only in these cases:
 
-Typical phase combinations:
-- **5-6-7**: scaffolding, first few features in greenfield, simple CRUD.
-- **2-5-6-7**: most CRUD/UI features once a codebase exists.
-- **2-4-5-6-7**: complex features with architectural decisions (e.g. concurrency strategy, module separation).
-- **All 7**: rarely needed if you have a PRD; useful for ambiguous greenfield features without a spec.
+- **First features of a greenfield project**: drop step 1 (Explorar) — there is no codebase to explore yet.
+- **A real architectural decision exists** — multiple viable approaches with genuine trade-offs (e.g. a concurrency strategy, a module split). Add an explicit step before Implementar: "Diseña y decide el enfoque de X", and pin the decision in the `.md` Notas. Do not let it leak into implementation as an improvised choice.
+- **Security-sensitive features** (auth, permissions, physical deletion): make step 3 a `security-review` instead of, or in addition to, `code-review`.
+
+If a feature genuinely has no spec — its behavior is still unknown — it is not ready to be a feature file. Resolve it with the user (or `to-prd-local`) first; do not paper over it with a discovery-heavy workflow.
 
 ## What this skill does NOT do
 

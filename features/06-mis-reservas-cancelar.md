@@ -4,7 +4,18 @@
 
 Ruta dedicada `/mis-reservas` donde el usuario ve sus reservas futuras (y pasadas recientes) en formato lista, con posibilidad de cancelar las futuras. Cancelar libera el slot inmediatamente en la vista día.
 
-Backend:
+## Workflow
+
+> EMPIEZA POR AQUÍ — leer antes de escribir o editar cualquier código.
+
+- **TDD**: no — endpoints CRUD + UI lista. La regla "solo se cancelan reservas futuras" es una condición simple, se cubre en E2E.
+- **Pasos**:
+  1. **Explora** cómo quedó la feature 05 — lee `backend/src/bookings/` (modelo Prisma `Booking`, `BookingsService`, manejo de fechas con TIMESTAMPTZ) y `frontend/app/composables/useBookings.ts` para reusar patrones.
+  2. **Implementa** el Backend y el Frontend descritos abajo, cumpliendo los Acceptance criteria y respetando la Design reference. Sigue los patrones del código vecino.
+  3. **Revisa el diff** con el skill `code-review` y corrige lo que aplique (gate de calidad de código: simple, DRY, correcto).
+  4. **Actualiza** `CHANGELOG.md` con lo construido.
+
+## Backend:
 
 - `GET /api/v1/bookings/mine`: devuelve las reservas del usuario autenticado. Dos secciones en la respuesta: `upcoming` (futuras, ordenadas asc) y `past` (últimos 7 días, ordenadas desc).
 - `DELETE /api/v1/bookings/:id`:
@@ -12,7 +23,7 @@ Backend:
   - Verifica que la reserva es **futura** — su `startsAt` debe ser estrictamente mayor que `ahora`. Si ya empezó o pasó, devuelve `400` con mensaje "No se pueden cancelar reservas ya empezadas o pasadas".
   - Elimina físicamente el registro (no hay soft delete de reservas en MVP).
 
-Frontend:
+## Frontend:
 
 - Página `/mis-reservas` siguiendo DESIGN sección 5.4:
   - Sección "Próximas" prominente arriba con todas las reservas futuras como cards (formato variante compacta del DESIGN: "Mar 19 may · 10:00 – 11:00" + botón "Cancelar").
@@ -22,13 +33,6 @@ Frontend:
 - Optimistic remove: al confirmar, la reserva desaparece inmediatamente. Si el DELETE falla, revertir + toast destructive.
 - Toast de éxito tras cancelar.
 - Enlace a `/mis-reservas` accesible desde el menú o el header (a decisión durante implementación; en mobile puede ser parte del menú hamburguesa, en desktop una nav simple).
-
-## Workflow
-
-- **TDD**: no — endpoints CRUD + UI lista. La regla "solo se cancelan reservas futuras" es una condición simple, no merece TDD propio (se cubre en E2E).
-- **Implementación directa**: `GET /bookings/mine` (dos secciones: futuras + últimos 7 días), `DELETE /bookings/:id` (con check de owner y futura), página Vue `/mis-reservas`, Dialog de confirmación de cancelar, empty state, optimistic remove.
-- **feature-dev**: phases 2, 5, 6, 7.
-- **Notas**: la fase 2 explora cómo quedaron implementadas las reservas en feature 05 (modelo Prisma Booking, formato de respuesta de `POST /bookings`, manejo de fechas con TIMESTAMPTZ) para reusar patrones.
 
 ## Acceptance criteria
 
