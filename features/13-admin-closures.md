@@ -39,7 +39,7 @@ Frontend:
 
 ## Workflow
 
-- **TDD**: sí, en:
+- **TDD**: usa el skill TDD sí, en:
   - **Back**: módulo puro `resolveClosedDays(rangoFechas, festivos, customClosures)` — fusiona las tres fuentes de "cerrado" (fin de semana, festivo, custom). Idealmente extiende o sustituye limpiamente al resolver implícito de feature 05 (que solo conocía festivos).
   - **Back**: función pura `canCreateClosure(fecha, existingBookings)` — verifica que no haya reservas en esa fecha, que no sea festivo oficial, que no sea fin de semana, que no exista ya como custom.
 - **Implementación directa**: modelo Prisma `CustomClosure`, `GET /admin/closures?month=`, `POST /admin/closures`, `DELETE /admin/closures/:date`, integración del nuevo resolver en `generateSlots` de feature 05, página Vue del calendario con shadcn-vue `Calendar`, componente `CalendarCell` con sus 5 estados.

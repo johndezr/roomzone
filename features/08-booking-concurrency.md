@@ -24,14 +24,10 @@ Frontend:
 
 ## Workflow
 
-- **TDD**: parcial. Lo que se puede testear como módulo puro va con TDD; la parte transaccional va con tests de integración concurrentes (no unit TDD puro).
+- **TDD**: usa el Skill TDD parcial. Lo que se puede testear como módulo puro va con TDD; la parte transaccional va con tests de integración concurrentes (no unit TDD puro).
   - **Back puro (TDD)**: si extraes un helper tipo `findOverlappingBookings(propuesta, todasGlobales)` o similar para localizar candidatos a solapamiento antes del lock, ese helper va con TDD.
   - **Back integración**: el flujo transaccional con `SELECT FOR UPDATE` + INSERT se valida con un test de integración que dispara dos requests concurrentes con `Promise.all` contra una BD real (`roomzone_test`). No es TDD puro pero el patrón red-green sigue siendo útil.
 - **Implementación directa**: transacción Postgres, migración Prisma con extensión `btree_gist` + exclusion constraint sobre `tstzrange(startsAt, endsAt, '[)')`, manejo de `409 Conflict` en frontend (`useApi`), refetch de `GET /bookings/day` tras conflicto, toast warning.
-- **feature-dev**: phases 2, 4, 5, 6, 7.
-- **Notas**: incluyo fase 4 (Architecture design) porque hay decisión real entre estrategias (lock pesimista + exclusion constraint a nivel BD vs solo aplicación, vs optimistic concurrency control con versión). La fase 2 explora `validateBooking` de feature 05 para entender el punto exacto de integración del lock.
-
-> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
 
 ## Acceptance criteria
 

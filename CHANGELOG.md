@@ -25,6 +25,29 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.8.0] — 2026-05-22 — Feature 08: Concurrencia y race condition de reservas
+
+### Added — Backend
+
+- Migración Prisma: extensión `btree_gist` + constraint de exclusión `Booking_no_overlap` sobre `tstzrange(startsAt, endsAt, '[)')` — garantiza a nivel de Postgres que no pueden existir dos reservas con rangos solapados.
+- `BookingsService.create()` rediseñado con transacción pesimista: pre-check sin lock → `SELECT … FOR UPDATE` sobre rangos solapados → re-validación con datos bloqueados → INSERT. El segundo request concurrente recibe `409 Conflict` con `code: 'SLOT_TAKEN'`.
+- `throwValidationError()` helper privado que centraliza el mapeo de `ValidateResult` a excepciones HTTP.
+- `isExclusionViolation()` helper que detecta el error postgres `23P01` como red de seguridad adicional al lock pesimista.
+- `bookings.concurrency.spec.ts` — test de integración contra la BD real `roomzone_test`: dos `create()` concurrentes con `Promise.all`, uno gana (201), el otro recibe `ConflictException` con `SLOT_TAKEN`.
+
+### Added — Frontend
+
+- `reservar.vue`: manejo explícito del código `SLOT_TAKEN` en el catch del `create()` — muestra toast warning "Otro usuario ha reservado este slot. Hemos refrescado la disponibilidad." (el revert optimista y el `refresh()` del `finally` ya existían).
+
+### Added — E2E
+
+- `e2e/tests/concurrency.spec.ts` — dos POST concurrentes sobre el mismo slot vía `Promise.all`; verifica que solo uno devuelve 201 y el otro devuelve 409 con `code: SLOT_TAKEN`.
+- `playwright.config.ts` — `workers: 1` y `fullyParallel: false` para evitar interferencias entre tests que comparten estado (mismo usuario admin, misma BD).
+
+### Próximo paso
+
+- Feature 09 — Panel de administración de usuarios.
+
 ## [0.7.0] — 2026-05-22 — Feature 07: Cooldown de 2h entre reservas
 
 ### Added — Backend

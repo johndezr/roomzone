@@ -8,11 +8,23 @@ import {
 import { addDays, addMinutes, format, parseISO, subDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TIMEZONE } from './booking-config';
 import { generateSlots } from './slots';
 import { validateBooking, type BookingError } from './booking-validation';
 import { HolidaysService } from './holidays.service';
+
+/** Returns true when `err` is a Postgres exclusion constraint violation (sqlstate 23P01). */
+function isExclusionViolation(err: unknown): boolean {
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError ||
+    err instanceof Prisma.PrismaClientUnknownRequestError
+  ) {
+    return err.message.includes('23P01') || err.message.includes('Booking_no_overlap');
+  }
+  return false;
+}
 
 const ERROR_MESSAGES: Record<Exclude<BookingError, 'CooldownActivo'>, string> = {
   SlotEnPasado: 'No puedes reservar un horario que ya ha pasado.',
@@ -51,36 +63,82 @@ export class BookingsService {
   async create(userId: string, startsAtIso: string, duration: number) {
     const now = new Date();
     const startsAt = new Date(startsAtIso);
+    const endsAt = addMinutes(startsAt, duration);
     const date = formatInTimeZone(startsAt, TIMEZONE, 'yyyy-MM-dd');
     const isHoliday = this.holidays.isHoliday(date);
-    const dayBookings = await this.fetchDayBookings(date);
 
-    const validation = validateBooking({
+    // Pre-transaction validation (cheap, no lock needed).
+    const preCheck = validateBooking({
       proposal: { startsAt, durationMinutes: duration },
-      dayBookings,
+      dayBookings: await this.fetchDayBookings(date),
       userId,
       isHoliday,
       now,
     });
-
-    if (!validation.ok) {
-      if (validation.error === 'CooldownActivo') {
-        throw new BadRequestException({
-          message: cooldownMessage(validation.cooldownBooking),
-          code: 'COOLDOWN_ACTIVE',
-        });
-      }
-      const message = ERROR_MESSAGES[validation.error];
-      if (validation.error === 'SlotOcupado') {
-        throw new ConflictException(message);
-      }
-      throw new BadRequestException(message);
+    if (!preCheck.ok) {
+      this.throwValidationError(preCheck.error, preCheck);
     }
 
-    const endsAt = addMinutes(startsAt, duration);
-    return this.prisma.booking.create({
-      data: { userId, startsAt, endsAt },
-    });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Pessimistic lock: block any concurrent booking that overlaps.
+        const locked = await tx.$queryRaw<{ id: string; startsAt: Date; endsAt: Date; userId: string }[]>`
+          SELECT id, "startsAt", "endsAt", "userId"
+          FROM "Booking"
+          WHERE "startsAt" < ${endsAt} AND "endsAt" > ${startsAt}
+          FOR UPDATE
+        `;
+
+        // Re-validate with freshly locked data.
+        const reCheck = validateBooking({
+          proposal: { startsAt, durationMinutes: duration },
+          dayBookings: locked.map((b) => ({
+            startsAt: b.startsAt,
+            endsAt: b.endsAt,
+            userId: b.userId,
+          })),
+          userId,
+          isHoliday,
+          now,
+        });
+        if (!reCheck.ok) {
+          this.throwValidationError(reCheck.error, reCheck);
+        }
+
+        return tx.booking.create({ data: { userId, startsAt, endsAt } });
+      });
+    } catch (err) {
+      // Exclusion constraint violation: another transaction won the race at DB level.
+      if (isExclusionViolation(err)) {
+        throw new ConflictException({
+          message: 'El slot acaba de ser reservado por otro usuario.',
+          code: 'SLOT_TAKEN',
+        });
+      }
+      // Re-throw NestJS HTTP exceptions (from throwValidationError).
+      throw err;
+    }
+  }
+
+  private throwValidationError(
+    error: string,
+    result: { error: string; cooldownBooking?: { startsAt: Date } },
+  ): never {
+    if (error === 'CooldownActivo') {
+      throw new BadRequestException({
+        message: cooldownMessage(result.cooldownBooking as { startsAt: Date }),
+        code: 'COOLDOWN_ACTIVE',
+      });
+    }
+    const message = ERROR_MESSAGES[error as Exclude<import('./booking-validation').BookingError, 'CooldownActivo'>];
+    if (error === 'SlotOcupado') {
+      // Inside the transaction this means a concurrent booking just won the race.
+      throw new ConflictException({
+        message: 'El slot acaba de ser reservado por otro usuario.',
+        code: 'SLOT_TAKEN',
+      });
+    }
+    throw new BadRequestException(message);
   }
 
   /** Reservas del usuario: futuras (asc) y de los últimos 7 días (desc). */

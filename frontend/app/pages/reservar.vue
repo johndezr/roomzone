@@ -106,10 +106,13 @@ async function confirmReserve(duration: 30 | 60) {
       const s = activeDay.slots[i];
       if (s && previous[j]) s.state = previous[j]!;
     });
+    const code = (err as ApiError).data?.code;
     const message = extractMessage(err, 'No se pudo crear la reserva.');
-    // El cooldown es una restricción esperable, no un fallo: toast warning.
-    if ((err as ApiError).data?.code === 'COOLDOWN_ACTIVE') {
+    if (code === 'COOLDOWN_ACTIVE') {
       toast.warning(message);
+    } else if (code === 'SLOT_TAKEN') {
+      // Carrera perdida: otro usuario reservó primero — refresh ya viene en finally.
+      toast.warning('Otro usuario ha reservado este slot. Hemos refrescado la disponibilidad.');
     } else {
       toast.error(message);
     }
