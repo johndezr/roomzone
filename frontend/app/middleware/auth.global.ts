@@ -3,9 +3,9 @@
  *
  * - Si no hay user cargado: intenta `fetchMe()` (lee cookie del backend).
  * - Sin sesión + ruta protegida → /login.
- * - Con sesión + en /login → /.
+ * - Con sesión + en /login → /reservar.
  * - Con sesión + `passwordChangedAt === null` + no en /cambiar-password-inicial → /cambiar-password-inicial.
- * - Con sesión + `passwordChangedAt !== null` + en /cambiar-password-inicial → / (no permitir volver).
+ * - Con sesión + `passwordChangedAt !== null` + en /cambiar-password-inicial → /reservar (no permitir volver).
  */
 const LOGIN_ROUTE = '/login';
 const FIRST_LOGIN_ROUTE = '/cambiar-password-inicial';
@@ -38,6 +38,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   // Autenticado y con contraseña ya cambiada — bloquea /login y /cambiar-password-inicial.
   if (to.path === LOGIN_ROUTE || to.path === FIRST_LOGIN_ROUTE) {
-    return navigateTo('/');
+    return navigateTo('/reservar');
   }
 });

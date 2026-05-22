@@ -1,0 +1,77 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { addDays, addMinutes, format, parseISO } from 'date-fns';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { PrismaService } from '../prisma/prisma.service';
+import { TIMEZONE } from './booking-config';
+import { generateSlots } from './slots';
+import { validateBooking, type BookingError } from './booking-validation';
+import { HolidaysService } from './holidays.service';
+
+const ERROR_MESSAGES: Record<BookingError, string> = {
+  SlotEnPasado: 'No puedes reservar un horario que ya ha pasado.',
+  FueraDeHorario:
+    'El horario seleccionado está fuera del horario de la sala (L-V, 08:00–19:00).',
+  DiaCerrado: 'El coworking está cerrado ese día.',
+  SlotOcupado: 'Ese horario ya está reservado.',
+  MasDe30DiasEnFuturo:
+    'Solo puedes reservar con un máximo de 30 días de antelación.',
+};
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly holidays: HolidaysService,
+  ) {}
+
+  async getDay(date: string, userId: string) {
+    const now = new Date();
+    const isHoliday = this.holidays.isHoliday(date);
+    const bookings = await this.fetchDayBookings(date);
+    const result = generateSlots({ date, bookings, userId, isHoliday, now });
+    return { date, ...result };
+  }
+
+  async create(userId: string, startsAtIso: string, duration: number) {
+    const now = new Date();
+    const startsAt = new Date(startsAtIso);
+    const date = formatInTimeZone(startsAt, TIMEZONE, 'yyyy-MM-dd');
+    const isHoliday = this.holidays.isHoliday(date);
+    const dayBookings = await this.fetchDayBookings(date);
+
+    const validation = validateBooking({
+      proposal: { startsAt, durationMinutes: duration },
+      dayBookings,
+      isHoliday,
+      now,
+    });
+
+    if (!validation.ok) {
+      const message = ERROR_MESSAGES[validation.error];
+      if (validation.error === 'SlotOcupado') {
+        throw new ConflictException(message);
+      }
+      throw new BadRequestException(message);
+    }
+
+    const endsAt = addMinutes(startsAt, duration);
+    return this.prisma.booking.create({
+      data: { userId, startsAt, endsAt },
+    });
+  }
+
+  private async fetchDayBookings(date: string) {
+    // Intervalo semiabierto [inicio del día, inicio del día siguiente).
+    const nextDate = format(addDays(parseISO(date), 1), 'yyyy-MM-dd');
+    const dayStart = fromZonedTime(`${date}T00:00:00`, TIMEZONE);
+    const dayEnd = fromZonedTime(`${nextDate}T00:00:00`, TIMEZONE);
+    return this.prisma.booking.findMany({
+      where: { startsAt: { gte: dayStart, lt: dayEnd } },
+      select: { startsAt: true, endsAt: true, userId: true },
+    });
+  }
+}

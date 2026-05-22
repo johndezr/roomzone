@@ -22,6 +22,11 @@ export default defineNuxtConfig({
     },
   },
 
+  // La raíz redirige a la vista de reservas (pantalla principal del producto).
+  routeRules: {
+    '/': { redirect: '/reservar' },
+  },
+
   // Nuxt mapea automáticamente `NUXT_PUBLIC_API_BASE_URL` del entorno a esta clave en runtime.
   // No leer process.env aquí — eso lo cablearía en build-time y rompería override por env en prod.
   runtimeConfig: {

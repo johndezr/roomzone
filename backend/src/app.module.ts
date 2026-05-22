@@ -5,6 +5,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { MeModule } from './me/me.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { FirstLoginGuard } from './auth/first-login.guard';
 
@@ -14,6 +15,7 @@ import { FirstLoginGuard } from './auth/first-login.guard';
     PrismaModule,
     AuthModule,
     MeModule,
+    BookingsModule,
     HealthModule,
   ],
   providers: [

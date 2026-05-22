@@ -25,6 +25,67 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.5.0] — 2026-05-22 — Feature 05: Booking foundation (vista día + reservar + festivos)
+
+### Added — Backend
+
+- **Modelo `Booking`** en Prisma (UUID v7, `userId` FK, `startsAt`/`endsAt` TIMESTAMPTZ, `createdAt`) con índices por `userId` y por `startsAt`. Migración `20260521171401_add_booking`.
+- **Módulo puro `generateSlots`** (`slots.ts`, TDD) — dado `(date, bookings, userId, isHoliday, now)` genera la rejilla de slots de 30 min con estado `libre | ocupado-mio | ocupado-otro | pasado`. Sin BD ni `Date.now()`.
+- **Módulo puro `validateBooking`** (`booking-validation.ts`, TDD) — valida una reserva propuesta y devuelve `Ok` o error tipado (`SlotEnPasado`, `FueraDeHorario`, `DiaCerrado`, `SlotOcupado`, `MasDe30DiasEnFuturo`). Orden de comprobación fija la prioridad de errores.
+- **`booking-time.ts`** — helpers puros de tiempo (instantes de apertura/cierre, rejilla de slots, solape de intervalos, fin de semana) anclados a `Atlantic/Canary` vía `date-fns-tz`.
+- **`booking-config.ts`** — single source of truth del dominio (horario 8:00–19:00 L-V, slots de 30 min, duraciones 30/60, antelación máxima 30 días, zona horaria).
+- **`HolidaysService`** — integración `date-holidays` (`ES` + Canarias) con cache en memoria por año.
+- **`GET /api/v1/bookings/day?date=YYYY-MM-DD`** — slots del día con estado para el usuario; `{ closed: true, reason }` en festivo o fin de semana.
+- **`POST /api/v1/bookings`** — body `{ startsAt, duration }` (30 o 60). Valida con el módulo puro; `409` para slot ocupado, `400` para el resto.
+
+### Added — Frontend
+
+- **`date-fns` + `date-fns-tz`** instaladas (mismas versiones que el backend) — consultado con el desarrollador per CLAUDE.md.
+- **`app/utils/booking-time.ts`** — formateo de fecha/hora anclado a `Atlantic/Canary` y locale `es` (cabecera de día, rango de slot, navegación entre días).
+- **`useBookings`** composable — `getDay(date)` y `create(payload)` sobre `useApi`.
+- **`TimeSlot.vue`** (tests unit, 7 casos) — componente central de la vista día. Props `time`/`state`/`sub`, emit `reserve`. Estado `libre` se renderiza como `<button>` clickable; resto como `<div>` no interactivo. Redundancia color + texto + icono.
+- **`ReserveDialog.vue`** — bottom sheet en móvil / dialog centrado en desktop (reka-ui `Dialog` con clases responsive). Toggle de duración 30/60 min; 60 min deshabilitado con texto explicativo cuando el siguiente tramo no está libre.
+- **Página `/reservar`** — selector de fecha (chevrons + "Hoy"), lista de slots en grid (1 col móvil / 2 cols desktop), empty state de día cerrado con `CalendarOff` + "Ver siguiente día disponible". Optimistic update al confirmar + `refresh()` para reconciliar; toasts de éxito/error.
+- **`/` redirige a `/reservar`** vía `routeRules`; middleware de auth y páginas de login/cambio inicial actualizados para apuntar a `/reservar`.
+
+### Changed
+
+- **`app/pages/index.vue` eliminada** — la welcome page provisional se sustituye por la vista de reservas como pantalla principal.
+
+### Decisiones
+
+- **60 min "no cabe": texto explicativo en vez de tooltip hover.** El diseño pedía tooltip, pero en una UI mobile-first táctil los tooltips hover no existen. Un texto visible bajo el toggle es más accesible y simple — coherente con los coding standards (no over-engineering).
+- **Sheet móvil / Dialog desktop con un único componente.** En vez de renderizar condicionalmente `Sheet` y `Dialog` de shadcn-vue (dos árboles, contenido duplicado), `ReserveDialog` usa los primitivos `Dialog` de reka-ui con clases Tailwind responsive: bottom sheet por defecto, dialog centrado en `sm:`.
+- **Optimistic update + `refresh()` final.** Al confirmar, el slot pasa a "Tu reserva" al instante; un `refresh()` en el `finally` reconcilia con el servidor (confirma en éxito, revierte en fallo). Una sola ruta de código en vez de revert manual.
+
+### Code review (Fase 6)
+
+Revisión con el agente `code-reviewer` del workflow feature-dev. Issues corregidos:
+
+- **`fetchDayBookings`** usaba `lt: T23:59:59` como límite superior — sustituido por intervalo semiabierto `[inicio del día, inicio del día siguiente)`, idiom correcto y robusto si el horario operativo se amplía.
+- **Optimistic update sin reversión explícita**: la página `/reservar` confiaba solo en `refresh()` para revertir un POST fallido; si ese `refresh()` también fallaba, el slot quedaba en "Tu reserva" de forma fantasma. Ahora se guarda el estado previo y se revierte explícitamente en el `catch` antes de resincronizar.
+- **`DayQueryDto`** aceptaba fechas de calendario imposibles (p.ej. `2026-13-45`) que solo cumplían el regex de formato — añadido `@IsISO8601({ strict: true })`.
+- **Test boundary faltante**: añadidos dos casos a `booking-validation.spec.ts` para el límite exacto de 30 días de antelación (día 30 aceptado, día 30 + 30 min rechazado).
+
+El review confirmó como correctos: el manejo de zona horaria (DST incluido), la arquitectura de funciones puras, y la autorización global de los endpoints.
+
+### Verified
+
+- Backend: 45 tests unit (incluye `generateSlots` y `validateBooking` con casos boundary). `tsc` limpio. Migración aplicada en `roomzone_dev`. Rutas `/bookings/*` registradas y protegidas por el guard JWT (verificado: `401` sin sesión).
+- Frontend: 19 tests unit (7 nuevos de `TimeSlot`), `nuxt typecheck` limpio, build de producción correcto.
+
+### Known issues / deferred
+
+- **Sin verificación manual end-to-end en navegador**: la contraseña del admin sembrado fue cambiada en pruebas de features anteriores, así que el login con credenciales de `.env` ya no funciona. La walkthrough manual (reservar, ver "Tu reserva", festivo) queda pendiente de credenciales válidas o de re-seed.
+- **E2E sin tests** — la hydration mismatch documentada desde 0.2.0 sigue activa. Los criterios E2E de la feature 05 quedan pendientes de ese fix.
+- **Cooldown no implementado** — el estado visual `cooldown` de `TimeSlot` no se incluye todavía (feature 07).
+
+### Próximo paso
+
+Feature 06 — Mis reservas + cancelar. El estado `ocupado-mio` ganará botón "Cancelar" para reservas futuras y se añadirá la vista `/mis-reservas`.
+
+---
+
 ## [0.4.0] — 2026-05-21 — Feature 04: Vista de perfil (editar datos + cambiar contraseña)
 
 ### Added

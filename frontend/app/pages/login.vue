@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import LoginForm from '~/components/forms/LoginForm.vue';
+import { Alert, AlertDescription } from '~/components/ui/alert';
 import { extractMessage } from '~/utils/api-error';
 
 definePageMeta({ layout: false });
 
 const auth = useAuth();
+const route = useRoute();
 const loading = ref(false);
 const error = ref<string | null>(null);
+const passwordChanged = computed(() => route.query.passwordChanged === '1');
 
 async function handleLogin({ email, password }: { email: string; password: string }) {
   loading.value = true;
   error.value = null;
   try {
     await auth.login(email, password);
-    await navigateTo('/');
+    await navigateTo('/reservar');
   } catch (err) {
     error.value = extractMessage(err, 'No se pudo iniciar sesión. Inténtalo de nuevo.');
   } finally {
@@ -30,6 +33,12 @@ async function handleLogin({ email, password }: { email: string; password: strin
         <h1 class="text-2xl font-semibold tracking-tight">Roomzone</h1>
         <p class="text-sm text-muted-foreground">Reserva la sala del coworking</p>
       </header>
+
+      <Alert v-if="passwordChanged">
+        <AlertDescription>
+          Contraseña actualizada. Inicia sesión con tu nueva contraseña.
+        </AlertDescription>
+      </Alert>
 
       <div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
         <LoginForm :loading="loading" :error="error" @submit="handleLogin" />

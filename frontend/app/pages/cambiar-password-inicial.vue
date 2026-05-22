@@ -22,7 +22,7 @@ async function handleSubmit(payload: { newPassword: string; confirmPassword: str
     });
     // El backend rotó el JWT — refrescamos el user state.
     await auth.fetchMe();
-    await navigateTo('/');
+    await navigateTo('/reservar');
   } catch (err) {
     error.value = extractMessage(err, 'No se pudo cambiar la contraseña. Inténtalo de nuevo.');
   } finally {
