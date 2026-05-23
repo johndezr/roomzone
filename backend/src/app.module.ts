@@ -6,8 +6,11 @@ import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { MeModule } from './me/me.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { AdminModule } from './admin/admin.module';
+import { EmailModule } from './email/email.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { FirstLoginGuard } from './auth/first-login.guard';
+import { RolesGuard } from './common/guards/roles.guard';
 
 @Module({
   imports: [
@@ -16,11 +19,12 @@ import { FirstLoginGuard } from './auth/first-login.guard';
     AuthModule,
     MeModule,
     BookingsModule,
+    AdminModule,
+    EmailModule,
     HealthModule,
   ],
   providers: [
-    // Orden importante: JwtAuthGuard primero (popula req.user), luego FirstLoginGuard
-    // (que necesita req.user para decidir si bloquear).
+    // Orden: JWT primero (popula req.user), FirstLogin segundo, Roles tercero.
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
@@ -28,6 +32,10 @@ import { FirstLoginGuard } from './auth/first-login.guard';
     {
       provide: APP_GUARD,
       useClass: FirstLoginGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
   ],
 })

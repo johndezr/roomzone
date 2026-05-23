@@ -35,12 +35,14 @@ export interface GenerateSlotsInput {
   userId: string;
   /** Si el día es festivo en Canarias. */
   isHoliday: boolean;
+  /** Si el día tiene un cierre custom registrado por el admin. */
+  isCustomClosure?: boolean;
   /** Instante actual. */
   now: Date;
 }
 
 export type DaySlots =
-  | { closed: true; reason: 'weekend' | 'holiday' }
+  | { closed: true; reason: 'weekend' | 'holiday' | 'custom-closure' }
   | { closed: false; slots: Slot[] };
 
 /**
@@ -52,6 +54,7 @@ export type DaySlots =
 export function generateSlots(input: GenerateSlotsInput): DaySlots {
   if (isWeekend(input.date)) return { closed: true, reason: 'weekend' };
   if (input.isHoliday) return { closed: true, reason: 'holiday' };
+  if (input.isCustomClosure) return { closed: true, reason: 'custom-closure' };
 
   const slots = slotStartsForDate(input.date).map<Slot>((startsAt) => {
     const endsAt = addMinutes(startsAt, SLOT_MINUTES);

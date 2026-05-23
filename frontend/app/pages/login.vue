@@ -19,7 +19,12 @@ async function handleLogin({ email, password }: { email: string; password: strin
     await auth.login(email, password);
     await navigateTo('/reservar');
   } catch (err) {
-    error.value = extractMessage(err, 'No se pudo iniciar sesión. Inténtalo de nuevo.');
+    const code = (err as { data?: { code?: string } }).data?.code;
+    if (code === 'ACCOUNT_DEACTIVATED') {
+      error.value = 'Tu cuenta está desactivada. Contacta con el administrador.';
+    } else {
+      error.value = extractMessage(err, 'No se pudo iniciar sesión. Inténtalo de nuevo.');
+    }
   } finally {
     loading.value = false;
   }

@@ -42,13 +42,20 @@ async function handleLogout() {
           >
             Mis reservas
           </NuxtLink>
-          <NuxtLink
-            v-if="auth.isAdmin.value"
-            to="/admin"
-            class="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            Admin
-          </NuxtLink>
+          <template v-if="auth.isAdmin.value">
+            <NuxtLink
+              to="/admin"
+              class="text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              Admin
+            </NuxtLink>
+            <NuxtLink
+              to="/admin/calendario-cierres"
+              class="text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              Cierres
+            </NuxtLink>
+          </template>
 
           <DropdownMenu v-if="auth.user.value">
             <DropdownMenuTrigger as-child>

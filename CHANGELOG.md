@@ -25,6 +25,113 @@ Sin código todavía. Toda la base documental, de diseño y descomposición est�
 
 - PRD del producto (43 user stories + decisiones técnicas) y sistema de diseño completo (paleta OKLCH light + dark, tipografía, componentes shadcn-vue, layouts mobile-first + desktop, accesibilidad) viven en local fuera del repo. Las features referencian sus rutas locales en sus secciones "Design reference".
 
+## [0.13.0] — 2026-05-23 — Feature 13: Admin calendario de cierres custom
+
+### Added — Backend
+
+- Modelo Prisma `CustomClosure` (`id` UUID v7, `date` DATE unique, `createdAt`) + migración `20260523123242_add_custom_closure`.
+- `ClosuresController` / `ClosuresService` dentro de `AdminModule`:
+  - `GET /api/v1/admin/closures?month=YYYY-MM` — lista fusionada de cierres del mes (weekend/holiday/custom).
+  - `POST /api/v1/admin/closures` — crea cierre custom (rechaza fin de semana, festivo, duplicado, día con reservas).
+  - `DELETE /api/v1/admin/closures/:date` — elimina cierre custom.
+- `generateSlots` extendido con `isCustomClosure?: boolean` → nuevo reason `'custom-closure'` en `DaySlots`.
+- `BookingsService.getDay()` y `create()` consultan `CustomClosure` y lo propagan a `generateSlots` y `validateBooking`.
+
+### Added — Frontend
+
+- Página `/admin/calendario-cierres`: calendario mensual navegable, grid 7 columnas con 5 estados (normal/weekend/holiday/custom/selected), leyenda, card de acción para día seleccionado (marcar/quitar cierre), toasts de éxito/error.
+- Link "Cierres" en el header del layout para admins.
+
+### Added — E2E
+
+- Tests para feature 13 en `admin-edit-user.spec.ts`: GET closures, crear/verificar/borrar cierre, UI accesible con heading y leyenda.
+
+## [0.12.0] — 2026-05-23 — Feature 12: Admin desactivar y reactivar usuarios
+
+### Added — Backend
+
+- `POST /api/v1/admin/users/:id/deactivate` — transacción atómica: `active=false` + `DELETE` reservas futuras. Bloquea auto-desactivación (400).
+- `POST /api/v1/admin/users/:id/activate` — reactiva el usuario.
+- `AuthService.login()` extendido: si `active=false`, devuelve `401` con `code: 'ACCOUNT_DEACTIVATED'`.
+
+### Added — Frontend
+
+- `/admin/usuarios/[id]` actualizado: botón "Desactivar" (destructive) / "Reactivar" según estado, deshabilitado con tooltip para el propio admin. Dialogs de confirmación con conteo de reservas.
+- `login.vue`: manejo explícito de `ACCOUNT_DEACTIVATED` → mensaje "Tu cuenta está desactivada."
+
+### Added — E2E
+
+- Tests para feature 12: desactivar → `active=false`, auto-desactivación bloqueada (400), reactivar → `active=true`.
+
+## [0.11.0] — 2026-05-23 — Feature 11: Admin editar usuario y resetear contraseña
+
+### Added — Backend
+
+- `GET /api/v1/admin/users/:id` — detalle completo del usuario.
+- `PATCH /api/v1/admin/users/:id` — actualiza email/nombre/apellidos/teléfono/rol. 409 si email duplicado.
+- `POST /api/v1/admin/users/:id/reset-password` — genera contraseña, pone `passwordChangedAt=null`, envía email con subject "Tu contraseña ha sido reseteada".
+- DTO `UpdateUserDto` con `class-validator`.
+
+### Added — Frontend
+
+- `/admin/usuarios/[id].vue` completo: header con iniciales/badge/estado/fecha, Card "Datos" (form editable), Card "Acciones" (Resetear + Desactivar/Reactivar). Dialogs de confirmación para resetear y para acciones de estado.
+- `useAdmin` extendido con `getUser`, `updateUser`, `resetPassword`, `deactivateUser`, `activateUser`, `getClosures`, `createClosure`, `deleteClosure`.
+- Componente shadcn-vue `Dialog` añadido.
+
+### Added — E2E
+
+- Tests para feature 11: GET detalle, PATCH nombre, PATCH email duplicado 409, reset-password, UI con botones de acción.
+
+## [0.10.0] — 2026-05-23 — Feature 10: Admin crear usuario + EmailService
+
+### Added — Backend
+
+- `EmailModule` global (`email.service.ts`, `email.templates.ts`): dos transportes (`console` y `resend`) seleccionables por `EMAIL_TRANSPORT` env. El transporte `console` imprime el email completo en el Logger; el transporte `resend` envía vía SDK oficial de Resend.
+- Template HTML único `buildCredentialsEmail` con subject variable — reutilizable para creación y reset de contraseña (feature 11).
+- `POST /api/v1/admin/users` (DTO `CreateUserDto` validado con `class-validator`): genera contraseña aleatoria, la hashea (bcrypt cost 10), crea el usuario con `active=true` y `passwordChangedAt=null`, envía credenciales por email. 409 si email duplicado.
+- `AdminService.createUser()` reutiliza `generatePassword` y `hashPassword` de feature 02.
+- `email.service.spec.ts` — 2 tests TDD: verifica que el transporte `console` logea subject, destinatario y contraseña para los dos templates (credenciales iniciales y reset).
+
+### Added — Frontend
+
+- `useAdmin.ts` extendido con `createUser(payload)` → `POST /admin/users`.
+- Página `/admin/usuarios/nuevo.vue` con formulario completo: Email, Nombre, Apellidos, Teléfono (opcional), Rol (select USER/ADMIN). Validación Zod inline. Error 409 → error inline en campo email. Éxito → toast + redirect a `/admin/usuarios`.
+
+### Added — E2E
+
+- `e2e/tests/admin-create-user.spec.ts` — 2 tests: API crea usuario (201) + duplicado (409); UI renderiza el formulario con todos los campos.
+
+### Próximo paso
+
+- Feature 11 — Admin: editar usuario + resetear contraseña.
+
+## [0.9.0] — 2026-05-22 — Feature 09: Admin listado de usuarios y role guard
+
+### Added — Backend
+
+- Decorador `@Roles('ADMIN')` en `common/decorators/roles.decorator.ts`.
+- `RolesGuard` en `common/guards/roles.guard.ts` — guard global (tercer en cadena tras JWT + FirstLogin) que evalúa el metadata `ROLES_KEY` y devuelve `403` si el usuario no tiene el rol requerido.
+- `AdminModule` (`admin.controller.ts`, `admin.service.ts`): `GET /api/v1/admin/users?includeInactive=boolean` — lista usuarios ordenados por nombre, filtrando inactivos por defecto.
+
+### Added — Frontend
+
+- `useAdmin.ts` composable — `listUsers(includeInactive)` contra `/admin/users`.
+- Middleware global `auth.global.ts` extendido: rutas `/admin/*` redirigen a `/reservar` si el usuario no es `ADMIN`.
+- Páginas:
+  - `/admin/index.vue` — redirect inmediato a `/admin/usuarios`.
+  - `/admin/usuarios/index.vue` — listado con card-rows (mobile) + tabla shadcn-vue (desktop), switch "Mostrar desactivados", badge `ADMIN`/`DESACTIVADO`, menú `⋯` con items placeholder, subtítulo con contador activos/desactivados.
+  - `/admin/usuarios/[id].vue` — placeholder de detalle (feature 11).
+  - `/admin/usuarios/nuevo.vue` — placeholder de creación (feature 10).
+- Componentes shadcn-vue añadidos: `Badge`, `Switch`, `Table` (y sub-componentes).
+
+### Added — E2E
+
+- `e2e/tests/admin-users.spec.ts` — 5 tests: guard 401 sin sesión, lista activos vía API, UI lista con heading + botón + email admin, redirect `/admin` → `/admin/usuarios`, navegación a detalle.
+
+### Próximo paso
+
+- Feature 10 — Crear usuario desde el panel admin.
+
 ## [0.8.0] — 2026-05-22 — Feature 08: Concurrencia y race condition de reservas
 
 ### Added — Backend

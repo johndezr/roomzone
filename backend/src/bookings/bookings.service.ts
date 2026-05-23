@@ -55,8 +55,9 @@ export class BookingsService {
   async getDay(date: string, userId: string) {
     const now = new Date();
     const isHoliday = this.holidays.isHoliday(date);
+    const isCustomClosure = await this.isCustomClosure(date);
     const bookings = await this.fetchDayBookings(date);
-    const result = generateSlots({ date, bookings, userId, isHoliday, now });
+    const result = generateSlots({ date, bookings, userId, isHoliday, isCustomClosure, now });
     return { date, ...result };
   }
 
@@ -66,13 +67,14 @@ export class BookingsService {
     const endsAt = addMinutes(startsAt, duration);
     const date = formatInTimeZone(startsAt, TIMEZONE, 'yyyy-MM-dd');
     const isHoliday = this.holidays.isHoliday(date);
+    const isCustomClosure = await this.isCustomClosure(date);
 
     // Pre-transaction validation (cheap, no lock needed).
     const preCheck = validateBooking({
       proposal: { startsAt, durationMinutes: duration },
       dayBookings: await this.fetchDayBookings(date),
       userId,
-      isHoliday,
+      isHoliday: isHoliday || isCustomClosure,
       now,
     });
     if (!preCheck.ok) {
@@ -98,7 +100,7 @@ export class BookingsService {
             userId: b.userId,
           })),
           userId,
-          isHoliday,
+          isHoliday: isHoliday || isCustomClosure,
           now,
         });
         if (!reCheck.ok) {
@@ -176,6 +178,11 @@ export class BookingsService {
       );
     }
     await this.prisma.booking.delete({ where: { id } });
+  }
+
+  private async isCustomClosure(date: string): Promise<boolean> {
+    const count = await this.prisma.customClosure.count({ where: { date: new Date(date) } });
+    return count > 0;
   }
 
   private async fetchDayBookings(date: string) {

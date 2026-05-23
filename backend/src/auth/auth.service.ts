@@ -28,8 +28,14 @@ export class AuthService {
     const hash = user?.passwordHash ?? (await this.dummyHashPromise);
     const passwordOk = await verifyPassword(password, hash);
 
-    if (!user || !user.active || !passwordOk) {
+    if (!passwordOk || !user) {
       throw new UnauthorizedException('Email o contraseña incorrectos');
+    }
+    if (!user.active) {
+      throw new UnauthorizedException({
+        message: 'Tu cuenta está desactivada. Contacta con el administrador.',
+        code: 'ACCOUNT_DEACTIVATED',
+      });
     }
 
     const payload: JwtPayload = {

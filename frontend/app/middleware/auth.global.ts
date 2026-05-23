@@ -40,4 +40,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (to.path === LOGIN_ROUTE || to.path === FIRST_LOGIN_ROUTE) {
     return navigateTo('/reservar');
   }
+
+  // Rutas /admin/* solo para admins.
+  if (to.path.startsWith('/admin') && user.role !== 'ADMIN') {
+    return navigateTo('/reservar');
+  }
 });
