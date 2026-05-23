@@ -32,14 +32,11 @@ Frontend:
 
 ## Workflow
 
-- **TDD**: sí, en:
+- **TDD**: ejecuta el skill TDD sí, en:
   - **Back**: `EmailService` con transport `console` — interfaz pura testeable (input email payload → assertion sobre el log del Logger interceptado). Un test por cada plantilla (credenciales iniciales, reset de contraseña).
   - **Back**: `passwordGenerator` se reutiliza de feature 02 (ya con TDD); el flujo aquí solo verifica integración (en E2E), no se vuelve a tocar el módulo puro.
 - **Implementación directa**: `POST /admin/users` (orquesta validación de unicidad + creación + envío email en transacción), plantilla HTML reusable, transport `resend`, formulario Vue `/admin/usuarios/nuevo` con VeeValidate+Zod.
-- **feature-dev**: phases 2, 5, 6, 7.
-- **Notas**: la fase 2 explora el módulo de auth de feature 02 (`passwordHasher`, `passwordGenerator`, schema User, `passwordChangedAt`) y el patrón de role guard de feature 09 para reusar exactamente la misma arquitectura.
-
-> Recordatorio: TDD se ejecuta dentro de la fase 5 de feature-dev, concretamente en el GREEN pass de cada ciclo red-green-refactor. La fase 5 son ciclos TDD para lo marcado arriba + implementación directa para el resto, no dos procesos paralelos.
+- **Notas**: Explora el módulo de auth de feature 02 (`passwordHasher`, `passwordGenerator`, schema User, `passwordChangedAt`) y el patrón de role guard de feature 09 para reusar exactamente la misma arquitectura.
 
 ## Acceptance criteria
 
