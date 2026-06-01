@@ -8,12 +8,13 @@ Ruta dedicada `/mis-reservas` donde el usuario ve sus reservas futuras (y pasada
 
 > EMPIEZA POR AQUÍ — leer antes de escribir o editar cualquier código.
 
-- **TDD**: no — endpoints CRUD + UI lista. La regla "solo se cancelan reservas futuras" es una condición simple, se cubre en E2E.
-- **Pasos**:
-  1. **Explora** cómo quedó la feature 05 — lee `backend/src/bookings/` (modelo Prisma `Booking`, `BookingsService`, manejo de fechas con TIMESTAMPTZ) y `frontend/app/composables/useBookings.ts` para reusar patrones.
-  2. **Implementa** el Backend y el Frontend descritos abajo, cumpliendo los Acceptance criteria y respetando la Design reference. Sigue los patrones del código vecino.
-  3. **Revisa el diff** con el skill `code-review` y corrige lo que aplique (gate de calidad de código: simple, DRY, correcto).
-  4. **Actualiza** `CHANGELOG.md` con lo construido.
+- **TDD**: no — endpoints CRUD + UI lista. La regla "solo se cancelan reservas futuras" es una condición simple, no merece TDD propio (se cubre en E2E).
+- **Implementación directa**: `GET /bookings/mine` (dos secciones: futuras + últimos 7 días), `DELETE /bookings/:id` (con check de owner y futura), página Vue `/mis-reservas`, Dialog de confirmación de cancelar, empty state, optimistic remove.
+- **feature-dev**: invoca el skill `feature-dev` y ejecuta SOLO las fases 2, 5, 6, 7. No ejecutes fases que no estén en la lista. Si algo no esta claro, pregunta antes de ejecutar el skill. Para qué y cómo utilizar cada fase del skill en esta feature en particular:
+  - Invoca del skill feature-dev la fase 2 del mismo y explora cómo quedaron implementadas las reservas en feature 05 (modelo Prisma Booking, formato de respuesta de `POST /bookings`, manejo de fechas con TIMESTAMPTZ) para reusar patrones.
+  - Invoca del skill feature-dev la fase 5: aqui es donde desarrollamos, es la parte de implementación donde comenzamos a desarrollar todo lo que tenemos en el apartado de backend, frontend, Acceptance criteria y las referencias a diseño, basicamente es todo lo que se encuentra debajo de esta sección.
+  - la fase 6: Goal: Ensure code is simple, DRY, elegant, and functionally correct
+  - la fase 7: Goal: Document what was accomplished
 
 ## Backend:
 

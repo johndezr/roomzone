@@ -56,7 +56,11 @@
       "Bash(curl -s -i -X POST http://localhost:3001/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"email\":\"admin@roomzone.local\",\"password\":\"ChangeMeAdmin1!\"}')",
       "Bash(curl -s -o /tmp/n.json -w 'HTTP %{http_code}\\\\n' -X POST http://localhost:3001/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"email\":\"admin@roomzone.local\",\"password\":\"NewSecure3\"}')",
       "Bash(curl -s -o /tmp/c.json -w 'HTTP %{http_code}\\\\n' -X POST http://localhost:3001/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"email\":\"admin@roomzone.local\",\"password\":\"ChangeMeAdmin1!\"}')",
-      "Bash(npx playwright *)"
+      "Bash(npx playwright *)",
+      "Bash(npx shadcn-vue@latest add badge switch table --yes)",
+      "Bash(curl -s -X POST http://localhost:3001/api/v1/admin/users -H 'Content-Type: application/json' -b /tmp/rz_cookie.txt -d '{\"email\":\"test-f10@roomzone.local\",\"firstName\":\"Test\",\"lastName\":\"Feature10\",\"role\":\"USER\"}')",
+      "Bash(TEST_DATABASE_URL=\"postgresql://roomzone:roomzone@localhost:5433/roomzone_test?schema=public\" npx jest --testPathPatterns='concurrency' --no-coverage)",
+      "Bash(DATABASE_URL=\"postgresql://roomzone:roomzone@localhost:5433/roomzone_test?schema=public\" npx prisma migrate deploy)"
     ]
   }
 }

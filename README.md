@@ -33,8 +33,6 @@ roomzone/
   docker-compose.yml  Postgres 16
 ```
 
-El PRD del producto, el sistema de diseño y otra documentación interna se mantienen fuera del repo por decisión deliberada.
-
 ## Setup local
 
 ### 1. Clonar e instalar dependencias
@@ -113,6 +111,56 @@ Este proyecto incluye 3 skills en `.claude/skills/` para usar con Claude Code:
 - **design-to-code**: integra exports de Claude Design (screenshots + JSX + tokens) con las features del repo.
 
 Skills externas instaladas vía `npx skills add mattpocock/skills -y` (registradas en `skills-lock.json`).
+
+## Aprendizajes del proyecto práctico
+ 
+Estas son las lecciones más valiosas, extraídas directamente de la experiencia con el proyecto Roomzone:
+ 
+### Flujo de desarrollo encontrado
+ 
+```
+grill-me → to-prd (genera PRD.md) → to-issues (genera feature files) 
+→ design.md → Claude Design (interfaces) → export diseño → Claude Code (implementación por feature)
+```
+ 
+### Errores y lecciones críticas
+ 
+**1. El LLM se salta el Workflow del feature file**
+ 
+*Causa raíz identificada:*
+- Las secciones "What to build" y "Acceptance criteria" van primero y se leen como instrucciones inmediatas
+- El `## Workflow` va después y se lee como metadata, no como gate obligatorio
+- El prompt "implementa los pasos" refuerza ir directo al código
+- No había regla en `CLAUDE.md` que dijera "el Workflow es obligatorio"
+- Las fases del skill (`2, 5, 6, 7`) no significan nada sin conocer el skill
+*Solución:* Añadir en `CLAUDE.md` una regla explícita: *"Todo feature tiene un `## Workflow` y es obligatorio seguirlo antes de escribir código."* Hacer el Workflow la primera sección del feature file.
+ 
+**2. Cambiar de modelo a mitad del proyecto rompe el contexto**
+ 
+El nuevo modelo no tiene memoria de la sesión anterior. El `CLAUDE.md` + `changelog.md` actualizado son el puente mínimo necesario. Antes de cambiar: actualizar ambos archivos.
+ 
+**3. No todos los features requieren TDD ni E2E**
+ 
+Definir explícitamente en el feature file qué tipo de tests aplica. El skill `/tdd` desarrolla para pasar el test pero sin contexto de cómo quieres el desarrollo — combinarlo siempre con el skill `feature-dev`.
+ 
+**4. E2E con Playwright — problema de escaping**
+ 
+El error `Contains brace with quote character` es un problema de construcción de comandos shell por parte del agente. Solución: usar scripts npm (`npm run test:e2e`) en vez de comandos directos de Playwright. Especificar en `CLAUDE.md` cómo se ejecutan los tests.
+ 
+**5. Los sub-agentes no tienen contexto de la sesión padre**
+ 
+Si un skill lanza un sub-agente, hay que pasarle explícitamente el contexto necesario. No se hereda automáticamente.
+ 
+**6. El LLM ejecutando Python para leer un JSON es una señal de alarma**
+ 
+```bash
+cat package.json | python3 -c "import json,sys; ..."
+```
+Esto indica que el agente está sobre-complicando tareas triviales. Añadir en `CLAUDE.md`: *"Para leer archivos de configuración, usa `cat` directamente."*
+ 
+**7. El scaffolding inicial es mejor hacerlo manualmente**
+ 
+El LLM puede instalar librerías innecesarias. Definir el stack desde el inicio y bloquearlo en `CLAUDE.md`.
 
 ## Licencia
 
